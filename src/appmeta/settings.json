@@ -1,0 +1,139 @@
+{
+  "format_version": 1,
+  "version": 1,
+  "fields": {
+    "runner": {
+      "type": "enum",
+      "label": "Idle runner",
+      "description": "At rest, on the side of the runner",
+      "default": "sure-gamble",
+      "options": [
+        { "value": "random", "label": "Random" },
+        { "value": "sure-gamble", "label": "Sure Gamble" },
+        { "value": "loup", "label": "Loup" }
+      ]
+    },
+    "corp": {
+      "type": "enum",
+      "label": "Idle corp",
+      "description": "At rest, on the side of the corp",
+      "default": "hedge-fund",
+      "options": [
+        { "value": "random", "label": "Random" },
+        { "value": "hedge-fund", "label": "Hedge Fund" },
+        { "value": "au-co", "label": "AU Co." }
+      ]
+    },
+    "run": {
+      "type": "enum",
+      "label": "Run",
+      "description": "No ice in the way",
+      "default": "bravado",
+      "options": [
+        { "value": "bravado", "label": "Bravado" }
+      ]
+    },
+    "barrier": {
+      "type": "enum",
+      "label": "Barrier",
+      "description": "Ice, and its subroutine that fires",
+      "default": "bran",
+      "options": [
+        { "value": "bran", "label": "Bran 1.0" }
+      ]
+    },
+    "fracter": {
+      "type": "enum",
+      "label": "Fracter",
+      "description": "Breaks a subroutine of a barrier",
+      "default": "propeller",
+      "options": [
+        { "value": "propeller", "label": "Propeller" }
+      ]
+    },
+    "sentry": {
+      "type": "enum",
+      "label": "Sentry",
+      "description": "Ice, and its subroutine that fires",
+      "default": "archer",
+      "options": [
+        { "value": "archer", "label": "Archer" }
+      ]
+    },
+    "killer": {
+      "type": "enum",
+      "label": "Killer",
+      "description": "Breaks a subroutine of a sentry",
+      "default": "revolver",
+      "options": [
+        { "value": "revolver", "label": "Revolver" }
+      ]
+    },
+    "gate": {
+      "type": "enum",
+      "label": "Code gate",
+      "description": "Ice, and its subroutine that fires",
+      "default": "attini",
+      "options": [
+        { "value": "attini", "label": "Attini" }
+      ]
+    },
+    "decoder": {
+      "type": "enum",
+      "label": "Decoder",
+      "description": "Breaks a subroutine of a code gate",
+      "default": "buzzsaw",
+      "options": [
+        { "value": "buzzsaw", "label": "Buzzsaw" }
+      ]
+    },
+    "breach": {
+      "type": "enum",
+      "label": "Breach",
+      "description": "The runner accesses cards",
+      "default": "pinhole-threading",
+      "options": [
+        { "value": "pinhole-threading", "label": "Pinhole Threading" }
+      ]
+    },
+    "jackout": {
+      "type": "enum",
+      "label": "Jack out",
+      "description": "The runner leaves",
+      "default": "flip-switch",
+      "options": [
+        { "value": "flip-switch", "label": "Flip Switch" }
+      ]
+    },
+    "steal": {
+      "type": "enum",
+      "label": "Steal",
+      "description": "The runner steals an agenda",
+      "default": "hermes",
+      "options": [
+        { "value": "hermes", "label": "Hermes" }
+      ]
+    },
+    "score": {
+      "type": "enum",
+      "label": "Score",
+      "description": "The corp scores an agenda",
+      "default": "orbital-superiority",
+      "options": [
+        { "value": "orbital-superiority", "label": "Orbital Superiority" }
+      ]
+    },
+    "sound": {
+      "type": "boolean",
+      "label": "Sound",
+      "description": "All sounds, the music too",
+      "default": true
+    },
+    "music": {
+      "type": "boolean",
+      "label": "Music",
+      "description": "In the background of a run",
+      "default": true
+    }
+  }
+}
