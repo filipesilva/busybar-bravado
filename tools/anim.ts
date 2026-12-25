@@ -3,8 +3,8 @@
 //   node tools/anim.ts build [clip...]         all clips, or those whose name starts with one of the arguments
 //   node tools/anim.ts sheet out.png shot...   frames as LEDs in one PNG, with their numbers. EVERY=n takes every nth
 //                                              frame, and not every 4th. COLS and SIZE set the look
-//   node tools/anim.ts gif out.gif shot...     a film of the shots, at the real speed. Needs ffmpeg. SIZE, FPS and
-//                                              COLORS make it smaller
+//   node tools/anim.ts gif out.gif shot...     a film of the shots, at the real speed. Needs ffmpeg. SIZE and FPS make
+//                                              it smaller
 //   node tools/anim.ts check [clip...]         what can be measured: lengths, seams, light, flashes
 //
 //   A shot is a clip, its intro and its loop, or only a section of it, or some frames of that: barrier-bran:loop:0-20.
@@ -23,7 +23,7 @@ const FILES = readdirSync(new URL("anim/", root)).filter((f) => f.endsWith(".ts"
 function render(part: Part, alpha: boolean): Pixels[] {
   return Array.from({ length: part.frames }, (_, f) => {
     const c = new Canvas();
-    if (!alpha) c.clear();
+    if (!alpha) c.black();
     part.draw(c, f / part.frames, f * FRAME, f);
     return c.pixels();
   });
@@ -41,10 +41,12 @@ function clipOf(scene: Scene): Clip {
   return clip;
 }
 
+const clipNamed = async (name: string) => clipOf((await import(new URL(`anim/${name}.ts`, root).href)).default);
+
 /** The clips whose names start with one of `wanted`, or all. */
 async function* clips(wanted: string[]): AsyncGenerator<[string, Clip]> {
-  for (const name of FILES)
-    if (!wanted.length || wanted.some((w) => name.startsWith(w))) yield [name, clipOf((await import(new URL(`anim/${name}.ts`, root).href)).default)];
+  for (const w of wanted) if (!FILES.some((name) => name.startsWith(w))) throw new Error(`no clip ${w}`);
+  for (const name of FILES) if (!wanted.length || wanted.some((w) => name.startsWith(w))) yield [name, await clipNamed(name)];
 }
 
 const section = (clip: Clip, name: string) => {
@@ -60,17 +62,12 @@ async function film(shots: string[]): Promise<{ screens: Pixels[]; numbers: numb
   const drawn = new Map<string, Clip>();
   /** Where the loop of each clip goes on. */
   const next = new Map<string, number>();
-  const clipNamed = async (name: string): Promise<Clip> => {
-    if (!drawn.has(name)) for await (const [found, clip] of clips([name])) if (found === name) drawn.set(name, decode(encode(clip)));
-    const clip = drawn.get(name);
-    if (!clip) throw new Error(`no clip ${name}`);
-    return clip;
-  };
   for (const shot of shots) {
     const layers = [];
     for (const spec of shot.split("+")) {
       const [name, part = "", range] = spec.split(":");
-      const clip = await clipNamed(name);
+      if (!drawn.has(name)) drawn.set(name, decode(encode(await clipNamed(name))));
+      const clip = drawn.get(name)!;
       const loop = section(clip, "loop");
       const all = part ? section(clip, part) : [...section(clip, "intro"), ...loop];
       const [from, to] = range ? range.split("-").map(Number) : [0, all.length - 1];
@@ -80,7 +77,7 @@ async function film(shots: string[]): Promise<{ screens: Pixels[]; numbers: numb
     }
     const top = layers.at(-1)!;
     for (let i = 0; i < top.length; i++) {
-      screens.push(layers.reduce((under, l) => over(under, l.at(i)) as Pixels, new Uint8ClampedArray(W * H * 4)));
+      screens.push(layers.reduce((under, l) => over(under, l.at(i)), new Uint8ClampedArray(W * H * 4)));
       numbers.push(top.from + i);
     }
     for (const l of layers) next.set(l.name, l.start + Math.max(top.length - l.once.length, 0));
@@ -155,7 +152,7 @@ if (command === "build") {
   execFileSync(
     "ffmpeg",
     ["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${w}x${h}`, "-r", "31.25", "-i", "-", "-vf",
-      `fps=${process.env.FPS ?? 25},split[a][b];[a]palettegen=max_colors=${process.env.COLORS ?? 256}:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`,
+      `fps=${process.env.FPS ?? 25},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`,
       "-loop", "0", args[0]],
     { input: Buffer.concat(images.map((i) => i.rgb)), maxBuffer: 1 << 30 },
   );

@@ -2,11 +2,11 @@
 // A light goes around it. When it is behind, the windows beat like a heart, and two of them look at you.
 import { type Canvas, H, W, WHITE, circle, dim, hex, mix, ramp } from "./lib/canvas.ts";
 import { TAU, bump, clamp, easeOut, flash, fract, hash, lerp, overshoot, smooth, span, wave, wrap } from "./lib/math.ts";
-import { FRAME, type Scene, part, seconds } from "./lib/scene.ts";
+import { FRAME, type Scene, framesIn, part } from "./lib/scene.ts";
 
 const LOOP_S = 8;
 const INTRO_S = 0.7;
-const LOOP = seconds(LOOP_S) * FRAME;
+const LOOP = framesIn(LOOP_S) * FRAME;
 /** How many times the light goes around the egg in a loop. */
 const TURNS = 2;
 
@@ -209,6 +209,6 @@ function night(c: Canvas, t: number, on = 1): void {
 }
 
 export default {
-  intro: part(INTRO_S, (c, p, t) => night(c, t - seconds(INTRO_S) * FRAME, p)),
+  intro: part(INTRO_S, (c, p, t) => night(c, t - framesIn(INTRO_S) * FRAME, p)),
   loop: part(LOOP_S, (c, _p, t) => night(c, t)),
 } satisfies Scene;

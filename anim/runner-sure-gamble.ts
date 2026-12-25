@@ -1,6 +1,6 @@
 // Sure Gamble, as in the core set: a hand with red nails holds up a fan of dark cards, and two pale eyes look at you.
 // Lady Luck is the big ring on her middle finger: it charges, it flashes, and the cards are no longer the same. Then she winks.
-import { BLACK, type Canvas, type Point, type Rgb, WHITE, box, circle, dim, hex, mix, ramp } from "./lib/canvas.ts";
+import { BLACK, type Canvas, type Point, type Rgb, WHITE, add, box, circle, dim, hex, mix, ramp, turned } from "./lib/canvas.ts";
 import { TAU, bump, clamp, flash, fract, hash, lerp, loopNoise, smooth, span, track, wrap } from "./lib/math.ts";
 import { type Scene, part } from "./lib/scene.ts";
 
@@ -37,8 +37,6 @@ const INK = hex("#030002");
 const IRIS = [hex("#7C8800"), hex("#FAFF80")] as const;
 const EYEBALL = hex("#FFF4E8");
 const HAIR = hex("#6A3018");
-
-const add = (a: Rgb, b: Rgb, k = 1): Rgb => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 
 /** A soft line through points, from left to right: the y for an x. */
 const curve = (...points: Point[]) => (x: number): number => {
@@ -118,12 +116,12 @@ const FINGERS = [
 ];
 const FINGER = 1.5;
 function handAt(x: number, y: number, pose: Pose): Rgb | null {
+  const [warm, cold] = [roomlight(pose, x, y), ringlight(pose.since, x, y)];
   for (const { x: middle, tip, taps } of FINGERS) {
     const tap = [0, 0.42].reduce((sum, again) => sum + bump(pose.t, DRUM + taps + again, 0.07), 0);
     const [side, down] = [x - middle, y - tip + tap];
     const nail = down > 0 && down < 3.2 ? 1.05 * Math.sin((Math.PI * clamp(down / 3.6 + 0.06)) ** 0.8) : 0;
     const flesh = down > 1.4 ? FINGER * Math.sqrt(clamp((down - 1.4) / 1.6)) : 0;
-    const [warm, cold] = [roomlight(pose, x, y), ringlight(pose.since, x, y)];
     if (Math.abs(side) < nail) return lit(mix(...NAIL, bump(side, -0.4, 0.5) * bump(down, 1.8, 0.8)), 0.4, warm, cold);
     if (Math.abs(side) < flesh) return skin(0.86 - 0.34 * smooth((side + 0.3) / 1.6), warm, cold);
     if (down > -0.5 && Math.abs(side) < Math.max(flesh, nail) + 0.6) return BLACK;
@@ -155,9 +153,8 @@ function cardsAt(px: number, y: number, pose: Pose): Rgb | null {
   const breath = 1 + 0.03 * Math.sin((TAU * 2 * t) / LOOP_S);
   for (const [i, lean] of LEANS.entries()) {
     const angle = Math.min(lean * breath + 0.7 * wild * (hash(i, tick, 2) - 0.5), FAN.most);
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    const [dx, dy] = [x - FAN.x, y - FAN.y];
-    const [across, down] = [dx * cos + dy * sin, dy * cos - dx * sin + FAN.y];
+    const [across, below] = turned(x - FAN.x, y - FAN.y, angle);
+    const down = FAN.y + below;
     const outside = box(-FAN.half, 0, FAN.half, 60)(across, down);
     if (outside > FAN.gap) continue;
     if (outside > 0) return BLACK;

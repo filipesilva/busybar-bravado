@@ -2,6 +2,18 @@
   "format_version": 1,
   "version": 1,
   "fields": {
+    "sound": {
+      "type": "boolean",
+      "label": "Sound",
+      "description": "All sounds, the music too",
+      "default": true
+    },
+    "music": {
+      "type": "boolean",
+      "label": "Music",
+      "description": "In the background of a run",
+      "default": true
+    },
     "runner": {
       "type": "enum",
       "label": "Idle runner",
@@ -122,18 +134,6 @@
       "options": [
         { "value": "orbital-superiority", "label": "Orbital Superiority" }
       ]
-    },
-    "sound": {
-      "type": "boolean",
-      "label": "Sound",
-      "description": "All sounds, the music too",
-      "default": true
-    },
-    "music": {
-      "type": "boolean",
-      "label": "Music",
-      "description": "In the background of a run",
-      "default": true
     }
   }
 }

@@ -555,8 +555,7 @@ const scene: Scene = {
     c.draw(him);
     lightning(c, [44, -1], [GRIP_X + 0.5, AIM_Y + 0.5], 9, t - NEXT + 0.03);
     loosed(c, t);
-    const jolt = Math.round(2 * Math.cos((t - IMPACT) * 90) * flash(t - IMPACT, 0.15));
-    c.warp((x, y) => [clamp(x - jolt, 0, W - 1), y]);
+    c.shift(2 * Math.cos((t - IMPACT) * 90) * flash(t - IMPACT, 0.15));
   }),
 };
 

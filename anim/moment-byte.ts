@@ -1,6 +1,6 @@
 // Byte!: a long maw with a fringe of teeth in hot pink flesh, and in its throat a second mouth that snaps. When it is played, it bites
 // three times, once for each net damage: twice with its lips, in a storm of filaments, and then the second mouth takes you.
-import { BLACK, type Canvas, H, type Rgb, W, WHITE, dim, hex, line, ramp } from "./lib/canvas.ts";
+import { BLACK, type Canvas, H, type Point, type Rgb, W, WHITE, dim, hex, line, ramp, turned } from "./lib/canvas.ts";
 import { TAU, bump, clamp, easeIn, flash, fract, hash, lerp, loopNoise, smooth, span, track } from "./lib/math.ts";
 import { type Scene, part } from "./lib/scene.ts";
 
@@ -17,7 +17,6 @@ const SPARK = hex("#A060FF");
 
 /** The maw goes from the lower left to the upper right corner. */
 const TILT = 0.21;
-const [COS, SIN] = [Math.cos(TILT), Math.sin(TILT)];
 /** How far it reaches to the left and to the right of its middle. */
 const [LEFT, RIGHT] = [31, 36];
 /** From one filament to the next, how long they are, and how much they lean and sway. */
@@ -59,14 +58,13 @@ const arc = (u: number) => clamp(1 - Math.abs(u / (u < 0 ? LEFT : RIGHT)) ** 2.8
 const gap = (maw: Maw, u: number) => (maw.gape + 3 * bump(u, maw.gulp, 5)) * arc(u);
 
 /** Where a point of the maw is on the screen: `u` along it, and `v` across. */
-const place = ({ near, dx, dy }: Maw, u: number, v: number) =>
-  [W / 2 + dx + near * (u * COS + v * SIN), H / 2 + dy + near * (v * COS - u * SIN)] as const;
+function place({ near, dx, dy }: Maw, u: number, v: number): Point {
+  const [x, y] = turned(u, v, TILT);
+  return [W / 2 + dx + near * x, H / 2 + dy + near * y];
+}
 
 /** The other way round. */
-function inside({ near, dx, dy }: Maw, x: number, y: number) {
-  const [sx, sy] = [(x - W / 2 - dx) / near, (y - H / 2 - dy) / near];
-  return [sx * COS - sy * SIN, sx * SIN + sy * COS] as const;
-}
+const inside = ({ near, dx, dy }: Maw, x: number, y: number) => turned((x - W / 2 - dx) / near, (y - H / 2 - dy) / near, -TILT);
 
 /** How high the flesh bulges at a point of the screen, from 0 to 1. One lobe is at the upper left, and one at the lower right. */
 const lobe = (x: number, y: number, side: number) =>

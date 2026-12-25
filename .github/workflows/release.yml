@@ -1,4 +1,5 @@
-# Tag 0.1.0 → release with <id>-<version>.tgz attached, whether the tag is pushed from a console or made by a release in the GitHub UI.
+# Tag 0.1.0 → draft release with <id>-<version>.tgz attached, whether the tag is pushed from a console or made by a release in the GitHub UI.
+# Review the draft on GitHub, add notes, and publish it.
 # The tag must match the version in src/appmeta/manifest.json, and the manifest must carry an api_version.
 
 name: Release
@@ -12,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v5
 
@@ -54,6 +57,11 @@ jobs:
 
       - run: npm run build -- --tgz-name "{id}-{version}.tgz"
 
+      # Signed provenance for the archive: check it with `gh attestation verify <archive> -R <owner>/<repo>`.
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/${{ steps.manifest.outputs.archive }}
+
       # A release made from the UI already exists by the time the tag push gets here: attach the archive to it and keep whatever notes were written by hand, below the app's details.
       - name: Publish the release
         env:
@@ -74,5 +82,6 @@ jobs:
               "dist/${{ steps.manifest.outputs.archive }}" \
               --title "$GITHUB_REF_NAME" \
               --notes-file "$RUNNER_TEMP/details.md" \
-              --generate-notes
+              --generate-notes \
+              --draft
           fi

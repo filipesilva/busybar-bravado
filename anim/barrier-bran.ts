@@ -1,6 +1,6 @@
 // Brân 1.0: a giant with circuits for skin raises his arms in front of a huge moon. His head floats over his shoulders,
 // and ravens fly around him.
-import { type Canvas, type Rgb, WHITE, circle, dim, hex, line, mix, ramp } from "./lib/canvas.ts";
+import { type Canvas, type Point, type Rgb, WHITE, circle, dim, hex, line, mix, ramp } from "./lib/canvas.ts";
 import { TAU, bump, clamp, easeOut, flash, fract, hash, lerp, noise, overshoot, smooth, span, track } from "./lib/math.ts";
 import { FRAME, STRIKE, type Scene, part } from "./lib/scene.ts";
 import { type Sprite, sprite, stamp } from "./lib/sprite.ts";
@@ -77,13 +77,12 @@ const lit = (color: Rgb, light: number): Rgb =>
 /** Light that runs from his heart to his hands, and has come `front` pixels far. */
 const surge = (far: number, front: number, tail = 6) => (far < front ? Math.exp((far - front) / tail) : Math.exp((front - far) / 1.2));
 
-type At = readonly [x: number, y: number];
 interface Pose {
   /** How far each part of him is from its place. */
-  chest: At;
-  left: At;
-  right: At;
-  head: At;
+  chest: Point;
+  left: Point;
+  right: Point;
+  head: Point;
   /** How bright the pattern is at a point of his body, on his left or right side, and in his face. */
   glow: (way: number, side: number) => number;
   face: number;
@@ -219,7 +218,7 @@ const loop = part(5.6, (c, p, t) => {
 
 const intro = part(1, (c, _p, t) => {
   const shake = Math.round(1.4 * Math.sin(t * 160) * (flash(t, 0.3) + flash(t - 0.52, 0.2)));
-  const rise = (from: number): At => [shake, Math.round(lerp(17, 0, overshoot(span(t, from, from + 0.42))))];
+  const rise = (from: number): Point => [shake, Math.round(lerp(17, 0, overshoot(span(t, from, from + 0.42))))];
   night(c, smooth(t / 0.25));
   moon(c, smooth(span(t, 0.05, 0.5)), shake, lerp(10, 0, easeOut(t / 0.7)));
   // Ravens fly up from behind him.
@@ -288,7 +287,7 @@ const hit = part(0.72, (c, _p, t, frame) => {
   // He is held for as long as a breaker bores, and trembles.
   const knock = since < 0 ? 0 : 1 - smooth(span(since, 0.36, 0.6));
   const tremble = since > 0 && since < 0.25 ? frame % 2 : 0;
-  const back = (dx: number, dy: number): At => [Math.round(dx * knock) + tremble, Math.round(dy * knock)];
+  const back = (dx: number, dy: number): Point => [Math.round(dx * knock) + tremble, Math.round(dy * knock)];
   night(c, 1);
   moon(c, 1 - 0.4 * knock, Math.round(-knock), 0);
   const shock = since * 150;

@@ -1,6 +1,6 @@
 // Flip Switch: the needle of a chrome gauge runs up through the coloured wedges to the red one, which shouts CHEESE IT!!!
 // After a harmless run it stops at a blue one, which says THIS IS FINE. Then the picture goes out like an old television.
-import { BLACK, type Canvas, H, type Rgb, W, WHITE, box, dim, either, hex, line, polygon, ramp } from "./lib/canvas.ts";
+import { BLACK, type Canvas, H, type Point, type Rgb, W, WHITE, box, dim, either, hex, line, polygon, ramp } from "./lib/canvas.ts";
 import { TAU, bump, flash, hash, lerp, smooth, span, wave } from "./lib/math.ts";
 import { type Part, type Scene, part } from "./lib/scene.ts";
 
@@ -86,7 +86,7 @@ function drawGauge(c: Canvas, lit: number[], needle: number, atX: number, atY: n
   c.fine(3, (x, y) => gaugeAt(...from(x, y), lit, needle));
 
   const { hub, radius } = GAUGE;
-  const along = (r: number, side: number): [number, number] => [
+  const along = (r: number, side: number): Point => [
     hub.x + (Math.sin(needle) * r + Math.cos(needle) * side) * WIDE,
     hub.y - Math.cos(needle) * r + Math.sin(needle) * side,
   ];
@@ -94,6 +94,10 @@ function drawGauge(c: Canvas, lit: number[], needle: number, atX: number, atY: n
   c.fill((x, y) => (shape(...from(x, y)) - 1) * zoom, BLACK);
   c.fill((x, y) => shape(...from(x, y)) * zoom, WHITE);
 }
+
+/** Stretches the picture from its middle: 1 leaves it as it is. */
+const stretch = (c: Canvas, wide: number, high: number) =>
+  c.warp((x, y) => [(x + 0.5 - W / 2) / wide + W / 2 - 0.5, (y + 0.5 - H / 2) / high + H / 2 - 0.5]);
 
 /** The needle jumps from wedge to wedge, a bit too far and back, and at the end the camera goes into the last one. */
 function runUp(c: Canvas, f: number, { ticks, zoom, x, y }: Verdict): void {
@@ -104,7 +108,7 @@ function runUp(c: Canvas, f: number, { ticks, zoom, x, y }: Verdict): void {
   const near = span(f, zoom, zoom + FILL) ** 1.5;
   drawGauge(c, lit, needle, lerp(W / 2, x, smooth(near * 2)), lerp(H / 2, y, smooth(near * 2)), 12 ** near);
   const flip = FLIP[f];
-  if (flip) c.warp((x, y) => [x, (y + 0.5 - H / 2) / flip + H / 2 - 0.5]);
+  if (flip) stretch(c, 1, flip);
 }
 
 /** Letters 12 pixels high, with strokes that are two pixels wide. */
@@ -148,7 +152,7 @@ function say(c: Canvas, f: number, { ticks, words, loud }: Verdict): void {
     for (const { letter, left, top } of letters) write(c, letter, left + dx, top + dy, dim(color, 0.02));
   for (const { letter, left, top } of letters) write(c, letter, left, top, WHITE);
   const near = loud && SLAM[f];
-  if (near) c.warp((x, y) => [(x + 0.5 - W / 2) / near + W / 2 - 0.5, (y + 0.5 - H / 2) / near + H / 2 - 0.5]);
+  if (near) stretch(c, near, near);
 }
 
 /** The picture gets squeezed into a white line, and the line into a dot, which cools down. `f` counts from the start of that. */
@@ -156,11 +160,11 @@ function goOut(c: Canvas, f: number): void {
   if (f < 3) {
     const half = [7, 5, 2][f];
     c.gain([1, 2.5, 5][f]);
-    c.warp((x, y) => [x, ((y + 0.5 - H / 2) * H) / 2 / half + H / 2 - 0.5]);
+    stretch(c, 1, half / (H / 2));
     c.each((x, y) => Math.abs(y + 0.5 - H / 2) > half && c.paint(x, y, BLACK));
     return;
   }
-  c.clear();
+  c.black();
   const wide = lerp(W / 2 + 2, 1, span(f, 4, 8) ** 1.5);
   const heat = 2 * (1 - span(f, 8, 12));
   c.glow(box(W / 2 - wide, H / 2 - 1, W / 2 + wide, H / 2 + 1), PHOSPHOR, heat, 1.2);
@@ -172,7 +176,7 @@ function goOut(c: Canvas, f: number): void {
 
 const tell = (verdict: Verdict): Part =>
   part(2.9, (c, _p, _t, f) => {
-    c.clear();
+    c.black();
     const words = verdict.zoom + FILL;
     if (f < words) runUp(c, f, verdict);
     else say(c, f - words, verdict);
@@ -183,5 +187,5 @@ export default {
   over: true,
   intro: tell(CHEESE_IT),
   calm: tell(THIS_IS_FINE),
-  loop: { frames: 1, draw: (c) => c.clear() },
+  loop: { frames: 1, draw: (c) => c.black() },
 } satisfies Scene;

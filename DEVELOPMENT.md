@@ -34,24 +34,41 @@ You need the Node version in `.nvmrc`. With `fnm` or `nvm`, `fnm use` or `nvm us
 
 Each role in the game has a setting with the cards that can play it: `runner`, `corp`, `run`, `barrier`, `fracter`, `sentry`, `killer`, `gate`, `decoder`, `breach`, `jackout`, `steal` and `score`. To add, say, Mimic as a killer:
 
-1. Draw it in `anim/killer-mimic.ts`. The name of the file is the role and the card.
+1. Draw it in `anim/killer-mimic.ts`. The name of the file is the role and the card. [anim/README.md](./anim/README.md#a-small-card) shows a small one.
 2. Add the option `mimic` to `killer` in `src/appmeta/settings.json`. A role with two cards or more also has the option `random`.
-3. Add its sound to `sound/sounds.ts` as `"killer-mimic"`. Ice also has one for the subroutine that fires, such as `"sentry-archer-fire"`, and a jack-out one for the runner who leaves unharmed, such as `"jackout-flip-switch-calm"`. The cards at rest have none. A sound of a run lasts 2.1 seconds at most, and `npm run sound` also makes the version with the music behind it, such as `killer-mimic-music`.
-4. Add it to `tools/media.sh`, run `npm run media`, and add it to `README.md`, with its illustrator.
-5. Run `npm run anim build killer`, `npm run sound killer` and `npm test`.
+3. Add its sound to `sound/sounds.ts` as `"killer-mimic"`. Ice also has one for the subroutine that fires, such as `"sentry-archer-fire"`, and a jack-out one for the runner who leaves unharmed, such as `"jackout-flip-switch-calm"`. The cards at rest have none. A sound of a run lasts 2.1 seconds at most, and is almost silent after 1.7, because the music can cut it there. A steal lasts 3 at most. `npm run sound` also makes the versions with the music behind it, such as `killer-mimic-music-1`.
 
-Any breaker works with any ice of its type. A card for a big moment has no role and no setting: draw `anim/moment-<card>.ts`, add its sound as `"moment-<card>"`, and add it to `MOMENTS` and `STOPS` in `src/game.ts` and to the tests that list the moments.
+   A sound can be as small as this one, a ray that falls in pitch, and its echo from the walls:
+
+   ```ts
+   "killer-mimic"() {
+     const ray = times(saw(glide(3000, 200, 0.2)), hit(0.002, 0.08));
+     return new Sound(0.8).add(0, 0.4, ray).room(0.5, 0.3);
+   },
+   ```
+
+   To hear it, with ffmpeg: `npm run sound killer-mimic && ffplay -f s16le -ar 44100 -ch_layout mono -autoexit src/sounds/killer-mimic.snd`.
+4. Run `npm run anim build killer` and `npm run sound killer`, and then the checks: `npm run typecheck`, `npm run anim check killer` and `npm test`.
+5. Run `npm run media`, and add its GIF to `README.md`, with its illustrator.
+
+To see it on the bar, run `npm run app:stop`, `npm run build` and `npm run app:install`, choose it in the settings of the app, and run `npm run app:run`.
+
+Any breaker works with any ice of its type. A card for a big moment has no role and no setting: draw `anim/moment-<card>.ts`, add its sound as `"moment-<card>"`, and add it to `MOMENTS` and `STOPS` in `src/game.ts`. If OK scores an agenda there, as at Myōshu, also name it next to `myoshu` in `test/app.test.ts`.
 
 Leave `version` in `settings.json` as it is: a new one resets everything that people chose. When you change a default, a bar that already has the app keeps its old value.
 
 ## The music of a run
 
-The BUSY Bar plays one file at a time. It cannot mix, repeat, or start in the middle of one. So the music comes in two ways:
+The BUSY Bar plays one file at a time. It cannot mix, repeat, or start in the middle of one. The music still has to sound like one piece, whatever the players press. So it is in many files:
 
 - `music-synthwave-1` to `-5` are its parts, eight bars each. The app plays one after the other, round and round.
-- `<name>-music` is a sound of a run with one bar of the music behind it. After it comes the next part. The music jumps when an effect starts, and the effect hides that. Only a steal plays alone.
+- `<name>-music-1` to `-4` are a sound of a run with the music behind it. `-1` starts on a beat, and the others one, two and three sixteenth notes after it: the app plays the one that keeps the beat. A new bar begins with this beat, and after it comes the next part.
 
-The notes are in `PARTS` in `sound/sounds.ts`. After a change, run `npm run sound` without a name, because the music is in many files. The BUSY Bar goes to the next file only every 2048 samples, so a bar of the music is 46 times that long. When you change the tempo or the length of a part, also change the times in `src/speaker.ts`: `npm test` compares them with the files.
+Each part starts on the chord of `HOME`, the bar behind the sounds. And the beat, the hisses and the rhythm of the bass are the same in every bar. So the music can go from any sound to any part. Only a steal plays alone.
+
+The notes are in `PARTS` in `sound/sounds.ts`, and `MUSIC` in `src/speaker.ts` has the number of each part. After a change in one part, `npm run sound music-synthwave-3` is enough. After any other change, run it without a name.
+
+The BUSY Bar goes to the next file only every 2048 samples, so a bar of the music is 46 times that long. It also plays a file 1.2% faster than its 44,100 samples a second. When you change the tempo or the length of the parts, also change the times in `src/speaker.ts`: `npm test` compares them with the files.
 
 ## Commands
 
@@ -70,9 +87,16 @@ The notes are in `PARTS` in `sound/sounds.ts`. After a change, run `npm run soun
 
 The four `app:` commands use the bar that is connected by USB. For one on your network, add `-- --addr <host>`, and `--password <password>` if it has one.
 
-Before you install the app again, stop it with `npm run app:stop`. The bar cannot delete an animation that is playing, so the install fails and leaves the old app half removed.
+Before you install the app again, stop it with `npm run app:stop`. The bar cannot delete an animation that is playing, so the install fails and leaves the old app half removed. After you change an icon, the menu of the bar shows the old one until the bar restarts.
 
 An upload must finish within two minutes. It takes about 40 seconds, but more than two minutes while another app that draws a lot runs on the bar. Quit that app first.
+
+The app reports failures in the log of the bar. The first command writes the log to a file on the bar, and the second one reads it:
+
+```sh
+curl -X POST http://10.0.4.20/api/log_dump
+curl "http://10.0.4.20/api/storage/read?path=/ext/log.txt" | grep -aE "netrunner|JsRunner"
+```
 
 ## Manifest
 
@@ -84,4 +108,9 @@ An upload must finish within two minutes. It takes about 40 seconds, but more th
 
 ## Release
 
-Push a tag with the `version` of the manifest, such as `0.1.0`. That builds the app and attaches `io.filipesilva.netrunner-<version>.tgz` to a GitHub release. It fails when the two versions differ.
+```sh
+npm run release -- patch      # or minor, or major
+git push && git push --tags
+```
+
+The first command writes the new version to `package.json`, `package-lock.json` and the manifest, commits them, and makes a tag. It needs a clean working tree. When GitHub gets the tag, it builds the app and attaches `io.filipesilva.netrunner-<version>.tgz` to a draft release. Add what is new for the players, and publish it.

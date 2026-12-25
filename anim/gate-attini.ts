@@ -1,6 +1,6 @@
 // Attini: golden leaf-cutter ants with pale outlines. A giant one guards the gate, and its colony marches by with
 // glowing pieces of leaf.
-import { BLACK, Canvas, type Point, type Rgb, type Shape, W, WHITE, circle, dim, either, hex, line, mix, ramp, ring } from "./lib/canvas.ts";
+import { BLACK, Canvas, type Point, type Rgb, type Shape, WHITE, circle, dim, either, hex, line, mix, ramp, ring, turned } from "./lib/canvas.ts";
 import { TAU, bump, clamp, easeIn, easeOut, flash, fract, hash, lerp, noise, smooth, span, wrap } from "./lib/math.ts";
 import { STRIKE, type Scene, part } from "./lib/scene.ts";
 import { sprite, stamp } from "./lib/sprite.ts";
@@ -18,15 +18,12 @@ const FAR = hex("#8A4A10");
 const DARK = hex("#140500");
 const RED = hex("#FF0A28");
 
-const ellipse = (cx: number, cy: number, rx: number, ry: number, tilt = 0): Shape => {
-  const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
-  return (x, y) => {
-    const [dx, dy] = [x - cx, y - cy];
-    const [u, v] = [(dx * cos + dy * sin) / rx, (dy * cos - dx * sin) / ry];
-    const r = Math.hypot(u, v);
-    // The distance to the edge, nearly: how far out it is, by how fast that grows here.
-    return r < 0.01 ? -Math.min(rx, ry) : ((r - 1) * r) / Math.hypot(u / rx, v / ry);
-  };
+const ellipse = (cx: number, cy: number, rx: number, ry: number, tilt = 0): Shape => (x, y) => {
+  const [dx, dy] = turned(x - cx, y - cy, tilt);
+  const [u, v] = [dx / rx, dy / ry];
+  const r = Math.hypot(u, v);
+  // The distance to the edge, nearly: how far out it is, by how fast that grows here.
+  return r < 0.01 ? -Math.min(rx, ry) : ((r - 1) * r) / Math.hypot(u / rx, v / ry);
 };
 
 /** A line through points. */
@@ -105,7 +102,7 @@ const CLACKS = [0.4, 0.49];
 
 /** What it does at rest, over the length of the loop. */
 function pose(p: number): Pose {
-  const q = p - Math.floor(p);
+  const q = fract(p);
   const wide = Math.max(...CLACKS.map((at) => (q < at ? smooth(span(q, at - 0.06, at - 0.02)) : 1 - span(q, at, at + 0.008))));
   return {
     x: STAND,
@@ -360,12 +357,10 @@ function maw(c: Canvas, [x0, y0]: Point, length: number, open: number): void {
   const huge = new Canvas();
   const thick = 0.115 + 0.4 / length;
   for (const side of [-1, 1]) {
-    const [cos, sin] = [Math.cos(0.2 * open), Math.sin(0.2 * open)];
     // Shut, the hooks are flat, so that the teeth meet.
     const flat = lerp(1, 0.55, clamp(1 - open));
     huge.fine(3, (x, y) => {
-      const [dx, dy] = [(x - x0) / length, (side * (y - y0)) / length];
-      const [along, out] = [dx * cos + dy * sin, dy * cos - dx * sin];
+      const [along, out] = turned((x - x0) / length, (side * (y - y0)) / length, 0.2 * open);
       if (along < 0 || along > 1) return null;
       const back = 0.235 * flat * Math.sin(Math.PI * along ** 0.72) - 0.025;
       const teeth = along > 0.38 && along < 0.93 ? 0.09 * (1 - fract((along - 0.38) * 7.3)) : 0;
@@ -444,7 +439,6 @@ export default {
     const mouth: Point = [at.x + 5 * reach + 9.5, 7.5];
     shocks(c, [mouth[0] + 3 + MAW, 7.5], t - SNAP, frame);
     if (reach > 0.12) maw(c, mouth, 4 + MAW * reach, 1 - shut + 0.25 * flash(t - SNAP - 0.03, 0.2) * Math.sin(t * 90) ** 2);
-    const shake = Math.round(1.6 * flash(t - SNAP, 0.25) * (frame % 2 ? 1 : -1));
-    if (shake) c.warp((x, y) => [clamp(x + shake, 0, W - 1), y]);
+    c.shift(1.6 * flash(t - SNAP, 0.25) * (frame % 2 ? -1 : 1));
   }),
 } satisfies Scene;

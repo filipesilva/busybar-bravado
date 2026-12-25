@@ -1,7 +1,7 @@
 // Pinhole Threading: a ray flies in from the right and hits a hole as small as one LED, in the middle of a closed round vault.
 // A star bursts open there, its rays fan out to the left behind the wall, and shocks ring through the vault: the runner is in.
 // From then on pulses fly along the ray, and with each of them hot gas bursts out of it, billows away and thins out.
-import { type Canvas, H, W, dim, ramp } from "./lib/canvas.ts";
+import { type Canvas, W, add, ramp } from "./lib/canvas.ts";
 import { TAU, bump, clamp, flash, fract, hash, lerp, loopNoise, noise, overshoot, smooth, wrap } from "./lib/math.ts";
 import { FPS, type Scene, part } from "./lib/scene.ts";
 
@@ -310,7 +310,6 @@ function draw(c: Canvas, t: number): void {
   // One LED before the hit, and the middle of the star after it.
   const [coreHeat, coreSize, glow] = ago < 0 ? [2, 0.45, 0] : [1.3 + 0.5 * flare, 1.9 + 0.6 * flare, 0.5 + 0.2 * flare];
 
-  c.clear();
   drawGas(c, t);
   c.fine(4, (x, y) => {
     const [dx, dy] = [x - HOLE_X, y - HOLE_Y];
@@ -320,9 +319,7 @@ function draw(c: Canvas, t: number): void {
     const rays = starAt(dx, dy) * (1 - 0.3 * solid * smooth(r / 4 - 1));
     const closing = shut > 0 ? 0.54 * thread(r - 20 * shut ** 1.5, 0.8) : 0;
     const sum = Math.hypot(heat, rays, beamAt(dx, dy), coreHeat * thread(r, coreSize), glow * thread(r, 4.5), closing);
-    const [red, green, blue] = LIGHT(sum);
-    const gas = dim(c.at(x, y).c, 1 - clamp(1.7 * sum));
-    return [red + gas[0], green + gas[1], blue + gas[2]];
+    return add(LIGHT(sum), c.at(x, y).c, 1 - clamp(1.7 * sum));
   });
   drawSparks(c, beat & 3, shot);
   if (first) jolt(c, ago);
@@ -330,9 +327,8 @@ function draw(c: Canvas, t: number): void {
 
 /** The hit throws the whole picture to the left, and it swings back. */
 function jolt(c: Canvas, ago: number): void {
-  const swing = 2.6 * flash(ago, 0.35);
-  const [left, up] = [swing * Math.cos(34 * ago), 0.5 * swing * Math.sin(41 * ago)];
-  c.warp((x, y) => [clamp(x + left, 0, W - 1), clamp(y + up, 0, H - 1)]);
+  const swing = -2.6 * flash(ago, 0.35);
+  c.shift(swing * Math.cos(34 * ago), 0.5 * swing * Math.sin(41 * ago));
 }
 
 export default {

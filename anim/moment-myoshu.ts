@@ -85,7 +85,7 @@ function air(c: Canvas, { x: cx, y: cy, k }: Light, p: number, hand: Light, wide
   c.shade((x, y) => {
     const angle = Math.atan2(y - cy, (x - cx) / 2.4) / TAU;
     const ray = lightAt(x, y) * (0.3 + 1.1 * wave(angle, 12, p) * wave(angle, 5, -2 * p));
-    const light = lerp(ray, 0.7 * clamp(hand.k), Math.exp(-((toHand(hand, x, y) / 5) ** 2)));
+    const light = lerp(ray, 0.7 * clamp(hand.k), bump(toHand(hand, x, y), 0, 5));
     return dim(AIR(1.2 * light), light);
   });
   for (let i = 0; i < 7; i++) {
@@ -99,7 +99,7 @@ function air(c: Canvas, { x: cx, y: cy, k }: Light, p: number, hand: Light, wide
 function haze(c: Canvas, hand: Light): void {
   c.shade((x, y) => {
     const { v } = toBoard(x, y);
-    return v > FAR ? null : [...dim(AIR(0.75), 0.65), clamp(hand.k) * clamp(1.3 * clamp(v) * Math.exp(-((toHand(hand, x, y) / 2) ** 2)))];
+    return v > FAR ? null : [...dim(AIR(0.75), 0.65), clamp(hand.k) * clamp(1.3 * clamp(v) * bump(toHand(hand, x, y), 0, 2))];
   });
 }
 
@@ -124,7 +124,7 @@ function board(c: Canvas, k: number, { reach = 0, gold = 0, shock = 0, blow = 0,
     if (v > FAR) return null;
     const squares = Math.hypot(u, v);
     if (Math.abs(squares - reach) < 0.35 && gold > 0) return GOLD;
-    const pool = Math.exp(-((squares / 1.4) ** 2));
+    const pool = bump(squares, 0, 1.4);
     const lacquer = dim(LACQUER(0.12 + 0.09 * (FAR - v) + 0.35 * pool), 0.1 + 0.9 * Math.min(k, 1));
     return mix(lacquer, WHITE, clamp(0.25 * streak(u, v) + blow * bump(squares, shock, 0.35)));
   });

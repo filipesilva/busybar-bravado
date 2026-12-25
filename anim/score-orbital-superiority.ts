@@ -1,7 +1,7 @@
 // Orbital Superiority: a satellite with blue solar panels turns in over the lights of a planet, takes aim, and fires four
 // missiles. They fan out on trails of fire and hit the cities, the last one with a blast that lights up the whole edge of the
 // planet. And the satellite goes on firing.
-import { BLACK, type Canvas, H, type Point, type Rgb, W, hex, mix, ramp } from "./lib/canvas.ts";
+import { BLACK, type Canvas, type Point, type Rgb, W, hex, mix, ramp, turned } from "./lib/canvas.ts";
 import { TAU, bump, clamp, easeOut, flash, hash, lerp, noise, overshoot, smooth, span, wave, wrap } from "./lib/math.ts";
 import { type Scene, part } from "./lib/scene.ts";
 
@@ -151,8 +151,7 @@ function missile(c: Canvas, shot: Shot, t: number): void {
   const s = reach(shot, t);
   const [[x, y], [x1, y1]] = [way(shot, s), way(shot, s + 0.01)];
   const turn = Math.atan2(y1 - y, x1 - x);
-  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-  const along = (px: number, py: number) => [(px - x) * cos + (py - y) * sin, (py - y) * cos - (px - x) * sin];
+  const along = (px: number, py: number) => turned(px - x, py - y, turn);
   const long = lerp(0.65, 1, s) * (6.2 + 0.22 * shot.size);
   c.fine(4, (px, py) => {
     const [u, v] = along(px, py).map((d) => d / long);
@@ -273,10 +272,8 @@ function satelliteAt(u: number, v: number, { shine, heat }: Look): Rgb | null {
 }
 
 function satellite(c: Canvas, look: Look): void {
-  const [cos, sin] = [Math.cos(look.tilt), Math.sin(look.tilt)];
   c.fine(4, (px, py) => {
-    const [dx, dy] = [px - look.x, py - look.y];
-    const [u, v] = [dx * cos + dy * sin, dy * cos - dx * sin];
+    const [u, v] = turned(px - look.x, py - look.y, look.tilt);
     const color = satelliteAt(u, v, look);
     // The fire is on the right.
     if (color) return mix(color, HEAT(0.75), clamp(look.glare * (0.6 + u / 20)));
@@ -304,8 +301,8 @@ function sight(c: Canvas, t: number): void {
 }
 
 function shake(c: Canvas, t: number): void {
-  const [dx, dy] = [1.4 * Math.sin(t * 150), 1.6 * Math.cos(t * 190)].map((v) => Math.round(v * flash(t, 0.45)));
-  if (dx || dy) c.warp((x, y) => [clamp(x - dx, 0, W - 1), clamp(y - dy, 0, H - 1)]);
+  const k = flash(t, 0.45);
+  c.shift(1.4 * k * Math.sin(t * 150), 1.6 * k * Math.cos(t * 190));
 }
 
 /** When the sun runs over the panels: as they turn in, and at the end of each loop. */

@@ -1,6 +1,6 @@
 // Buzzsaw: a blazing circular saw comes in from the right, bites into the ice, and is gone. Sparks and splinters of
 // glass fly, and the cut glows for a moment.
-import { BLACK, type Canvas, W, circle, hex, line, mix, polygon, ramp } from "./lib/canvas.ts";
+import { BLACK, type Canvas, type Point, W, circle, hex, line, mix, polygon, ramp } from "./lib/canvas.ts";
 import { TAU, clamp, easeIn, easeOut, flash, fract, hash, lerp, span } from "./lib/math.ts";
 import { FRAME, NOTHING, STRIKE, type Scene, part } from "./lib/scene.ts";
 
@@ -141,7 +141,7 @@ function splinters(c: Canvas, since: number): void {
   if (since < 0) return;
   SPLINTERS.forEach(({ vx, vy, spin, r }, i) => {
     const [x, y] = [STRIKE.x + vx * since, STRIKE.y + vy * since + 30 * since * since];
-    const corner = (at: number, far: number): [number, number] => [
+    const corner = (at: number, far: number): Point => [
       x + r * far * Math.cos(at * TAU + spin * since + i),
       y + r * far * Math.sin(at * TAU + spin * since + i),
     ];

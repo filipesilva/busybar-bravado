@@ -1,10 +1,10 @@
 // Deep Dive: a diver of light with a long tail of green and teal swims down to a reef of glowing plants. When it is played,
 // the diver falls through the eight layers of the server, faster and faster, down to the light at the bottom. Everything holds
 // its breath, the diver touches the light, and it drinks all the light of the sea, the diver last. Two pearls are left in the dark.
-import { BLACK, Canvas, H, type Point, type Rgb, W, WHITE, circle, dim, hex, line, mix, ramp } from "./lib/canvas.ts";
+import { BLACK, Canvas, H, type Point, type Rgb, W, WHITE, add, circle, dim, hex, line, mix, ramp } from "./lib/canvas.ts";
 import { TAU, bump, clamp, easeOut, flash, fract, hash, lerp, loopNoise, noise, overshoot, smooth, span, wave, wrap } from "./lib/math.ts";
 import { FRAME, type Scene, part } from "./lib/scene.ts";
-import { type Sprite, sprite, stamp } from "./lib/sprite.ts";
+import { type Sprite, rows, sprite, stamp } from "./lib/sprite.ts";
 
 const INTRO_S = 0.7;
 const LOOP_S = 5.6;
@@ -14,9 +14,6 @@ const GREEN = hex("#20FF70");
 const CYAN = hex("#10D0FF");
 const WARM = hex("#FFC820");
 const COLD = hex("#00A8FF");
-
-const add = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const rows = (art: string) => art.trim().split("\n").map((row) => row.trim());
 
 // ---- the water
 
@@ -50,7 +47,7 @@ const HERE: View = { ...LIGHT, zoom: 1 };
 
 interface Blade {
   root: number;
-  tip: readonly [x: number, y: number];
+  tip: Point;
   bend: number;
   wide: number;
   edge: Rgb;
@@ -204,7 +201,7 @@ function tail(c: Canvas, x: number, y: number, p: number, swing = 1): void {
     const hem = clamp(1.3 - (1 + side) * half);
     const k = Math.max(0.16 + 0.5 * fibre ** 2, hem, 0.95 * thin) * (1 - 0.3 * s);
     const color = mix(SILK(0.3 - 0.35 * side + 0.35 * fibre + 0.5 * thin), WHITE, 0.8 * clamp(1 - s * 6));
-    return [color[0] * k, color[1] * k, color[2] * k, clamp((1.1 - Math.abs(off)) * half * 2.5)];
+    return [...dim(color, k), clamp((1.1 - Math.abs(off)) * half * 2.5)];
   });
 }
 
@@ -367,7 +364,7 @@ function drink(c: Canvas, p: number, t: number): void {
   drain(c, 46 * (1 - smooth(q / 0.75)), 2.4 * q);
 
   const last = new Canvas();
-  last.clear();
+  last.black();
   diver(last, x, HOME.y, 0, 0.7);
   drain(last, 34 * (1 - smooth(span(q, 0.25, 0.95))), 1.4 * span(q, 0.4, 1));
   c.each((px, py) => c.light(px, py, last.at(px, py).c));

@@ -2,42 +2,72 @@ import { timeout } from "./timeout.ts";
 
 /** The music of a run, in parts that play one after the other. */
 export const MUSIC = [1, 2, 3, 4, 5].map((part) => `music-synthwave-${part}`);
-/** A part of the music has eight bars, and an effect of a run one. The BUSY Bar needs a few ms to go from one file to the next. */
-export const EFFECT_MS = 2137;
-export const PART_MS = 17091;
+/**
+ * The BUSY Bar plays a file in pieces of 2048 samples, and 44,643 samples a second, not 44,100. When the next file comes, it first
+ * plays the piece that is on, and one more.
+ */
+const PIECE_MS = 2048 / 44.643;
+const BAR_MS = 46 * PIECE_MS;
+const STEP_MS = BAR_MS / 16;
+export const PART_MS = 8 * BAR_MS;
+/**
+ * An effect with music starts on one of the four steps of a beat. A new bar begins with this beat, and the effect ends with that bar.
+ * It has whole pieces, or a silence follows.
+ */
+export const effectMs = (step: number) => BAR_MS - Math.round((step * STEP_MS) / PIECE_MS) * PIECE_MS;
+/** The BUSY Bar needs 3 to 20 ms to open a file. */
+const OPEN_MS = 12;
 /** A steal is longer, and plays alone: the music holds its breath. */
 export const STEAL_MS = 3000;
 
 export interface Speaker {
-  /** Plays an effect, or ends the last one if there is none. During a run, the music goes on behind it and after it. */
-  play(effect: string | undefined, running: boolean): void;
+  /** Plays an effect, alone or with the music behind it and after it. Without an effect, the music goes on, or nothing plays. */
+  play(effect: string | undefined, withMusic: boolean): void;
   stop(): void;
 }
 
-/** The bar plays one sound at a time, and a new one cuts the old one. So each effect of a run also comes with the music mixed in. */
+/**
+ * The BUSY Bar plays one sound at a time, and a new one cuts the old one. So each effect of a run also comes with the music mixed
+ * in, once for each step of a beat, and the beat goes on.
+ */
 export function speaker(play: (sound: string) => void, silence: () => void): Speaker {
   const timer = timeout();
   /** An effect alone, or the music, also when it is behind an effect. */
   let playing: "effect" | "music" | undefined;
   let part = 0;
+  /** When a beat of the music began. */
+  let beat = 0;
 
-  function music(): void {
+  /** @param due - When this part should have come: a timer of the BUSY Bar is 5 to 40 ms late. */
+  function music(due = 0): void {
+    const now = Date.now();
     playing = "music";
+    // Count from there, so that the lateness does not add up. A bigger difference comes from a clock that was set.
+    beat = Math.abs(now - due) < 100 ? due : now;
     play(MUSIC[part]);
     part = (part + 1) % MUSIC.length;
-    timer.set(music, PART_MS);
+    musicAt(beat + PART_MS + OPEN_MS, now);
   }
+  const musicAt = (due: number, now: number) => timer.set(() => music(due), due - now);
 
   return {
-    play(effect, running) {
-      if (running && !effect && playing === "music") return;
+    play(effect, withMusic) {
+      if (withMusic && !effect && playing === "music") return;
       timer.clear();
-      if (effect) {
-        const alone = !running || effect.startsWith("steal-");
-        playing = alone ? "effect" : "music";
-        play(alone ? effect : `${effect}-music`);
-        if (running) timer.set(music, alone ? STEAL_MS : EFFECT_MS);
-      } else if (running) music();
+      if (effect && withMusic && !effect.startsWith("steal-")) {
+        const now = Date.now();
+        // Not "% 4": when the clock of the BUSY Bar is set back, the difference is negative.
+        const step = playing === "music" ? Math.round((now - beat) / STEP_MS) & 3 : 0;
+        playing = "music";
+        beat = now - step * STEP_MS;
+        play(`${effect}-music-${step + 1}`);
+        // It starts one to two pieces from now, and the next file has to come while it plays its last two.
+        musicAt(now + effectMs(step) + PIECE_MS / 3, now);
+      } else if (effect) {
+        playing = "effect";
+        play(effect);
+        if (withMusic) timer.set(music, STEAL_MS);
+      } else if (withMusic) music();
       else if (playing) {
         playing = undefined;
         silence();

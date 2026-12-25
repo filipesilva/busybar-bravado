@@ -1,18 +1,20 @@
-import { hash, smooth, span, track } from "../anim/lib/math.ts";
+import { clamp, hash, lerp, smooth, span, track, wave } from "../anim/lib/math.ts";
 import {
-  RATE, Sound, type Voice, clicks, drive, dust, filter, glide, hit, hold, melody, noise, note, pulse, saw, sine, sum, swell, times, tube,
+  RATE, Sound, type Voice, clicks, drive, dust, filter, glide, hit, hold, melody, noise, note, pulse, saw, saws, sine, sum, swell, times, tube,
 } from "./synth.ts";
 
 /** A short noise around a pitch. */
 const crack = (seed: number, hz: number, q: number, decay: number) => times(filter("band", noise(seed), hz, q), hit(0.0005, decay));
 /** Something heavy lands. */
 const thud = (seed: number, hz: number, decay: number) => drive(times(filter("low", noise(seed), hz), hit(0.001, decay)), 4);
+/** Noise with grains in it, like gravel or foam: `rate` in a second, and `loud` times as strong as the noise. */
+const grit = (seed: number, rate: number, loud: number) => sum(noise(seed), times(dust(seed + 1, rate), loud));
 /** Air that rushes by, from one pitch to another. */
 const whoosh = (seed: number, from: number, to: number, seconds: number) =>
   times(filter("band", noise(seed), glide(from, to, seconds), 1.5), swell(seconds * 0.8));
 /** Two saws that are a little out of tune, behind a filter that opens or closes. */
 const synth = (hz: number, from: number, to: number, seconds: number) =>
-  filter("low", sum(saw(hz * 0.996), saw(hz * 1.004)), glide(from, to, seconds), 1.2);
+  filter("low", saws(hz, 0.996, 1.004), glide(from, to, seconds), 1.2);
 
 /** A blast, and what comes back from the walls. */
 function blast(s: Sound, start: number, body: number, tail: number, gain: number): void {
@@ -33,7 +35,7 @@ function glass(s: Sound, start: number, seconds: number, count: number, gain: nu
 /** The ground shakes. */
 function quake(s: Sound, start: number, seconds: number, gain: number): void {
   const shake = filter("low", noise(9), 36);
-  const ground = filter("low", drive(sum(noise(1), times(dust(2, 480), 5.5)), 0.8), glide(326, 566, seconds));
+  const ground = filter("low", drive(grit(1, 480, 5.5), 0.8), glide(326, 566, seconds));
   s.add(start, seconds * 1.25, times(ground, (t) => gain * (0.35 + 8.6 * Math.abs(shake(t))) * hold(seconds * 0.45, seconds * 0.35, seconds * 0.15)(t)));
 }
 /** A raven. */
@@ -54,7 +56,7 @@ function bite(s: Sound, start: number, gain: number): void {
 }
 /** Electricity that jumps over, in fits and starts. */
 function zap(s: Sound, start: number, seconds: number, gain: number): void {
-  const arc = filter("high", drive(sum(noise(6), times(dust(7, 2400), 1.2), times(clicks(134, 0, 8), 12)), 2.4), 800);
+  const arc = filter("high", drive(sum(grit(6, 2400, 1.2), times(clicks(134, 0, 8), 12)), 2.4), 800);
   const jump = (t: number) => (hash(Math.floor(t * 110), 2) < 0.5 ? 0.5 + hash(Math.floor(t * 110), 3) : 0.06);
   s.add(start, seconds * 1.4, times(arc, (t) => 0.7 * gain * jump(t) * hold(0.001, seconds * 0.7, seconds * 0.15)(t)));
   s.add(start, 0.3, times(saw(glide(7500, 700, 0.1)), (t) => 0.25 * gain * hit(0.001, 0.05)(t)));
@@ -85,7 +87,7 @@ function surge(s: Sound, start: number, hz: number, decay: number, gain: number)
   s.add(start, decay * 5, times(drive(times(sine(glide(hz * 2.4, hz, 0.06)), hit(0.004, decay)), 6), (t) => 0.8 * gain * hit(0.002, decay * 1.4)(t)));
   s.add(start, decay * 5, times(filter("band", noise(Math.round(hz)), glide(1500, 260, decay), 1.2), (t) => 2.4 * gain * hit(0.008, decay)(t)));
 }
-/** A pitch that goes up in `up` seconds, and down again in `down`. */
+/** A pitch that goes up in `up` seconds, and down again in `down`, or the other way round. */
 function arch(from: number, top: number, to: number, up: number, down: number): (t: number) => number {
   const [rise, fall] = [glide(from, top, up), glide(top, to, down)];
   return (t) => (t < up ? rise(t) : fall(t - up));
@@ -117,12 +119,12 @@ function launch(s: Sound, start: number, seed: number, pitch: number, gain: numb
 /** An explosion that is far away: no crack, but a boom that rolls. */
 function strike(s: Sound, start: number, seed: number, size: number, gain: number): void {
   s.add(start, 0.9, times(filter("low", drive(times(noise(seed), hit(0.002, 0.08 * size)), 8), glide(3800, 330, 0.35)), 1.1 * gain));
-  const roll = filter("low", sum(noise(seed + 1), times(dust(seed + 2, 260), 7)), glide(1700, 320, 0.7));
+  const roll = filter("low", grit(seed + 1, 260, 7), glide(1700, 320, 0.7));
   s.add(start, 1, times(roll, (t) => 0.9 * gain * hold(0.03, 0.08, 0.16 * size)(t)));
 }
 /** A horn as large as a building: low, wide and dirty. */
 function horn(s: Sound, start: number, n: number, seconds: number, gain: number): void {
-  const reeds = sum(...[0.5, 0.503, 0.994, 1, 1.007, 1.498].map((k) => saw(note(n) * k)));
+  const reeds = saws(note(n), 0.5, 0.503, 0.994, 1, 1.007, 1.498);
   const mouth = filter("low", reeds, arch(260, 2100, 340, 0.12, seconds), 1.3);
   s.add(start, seconds * 1.4, times(drive(mouth, 0.9), (t) => gain * hold(0.05, seconds * 0.5, seconds * 0.25)(t)));
 }
@@ -156,11 +158,11 @@ function blade(s: Sound, start: number, seconds: number, mouth: number, seed: nu
     bubble(s, start + 0.45 * seconds * hash(seed, i, 2), mouth * 3.4 ** (2 * hash(seed, i, 1) - 1), 0.2 + 0.48 * hash(seed, i, 3));
 }
 
-/** A sixteenth note of the music, at 112 beats a minute. The BUSY Bar can only change files every 2048 samples, and 46 times that is one bar. */
-const STEP = (46 * 2048) / 16 / RATE;
-const BAR = 16 * STEP;
-/** How long the echoes go on after the last bar of a file. The next file can come a little late. */
-const TAIL = 0.2;
+/** One bar of the music. The BUSY Bar plays a file in pieces of 2048 samples, so a bar is 46 of them: about 114 beats a minute. */
+const PIECE = 2048 / RATE;
+const BAR = 46 * PIECE;
+const BEAT = BAR / 4;
+const STEP = BAR / 16;
 
 /** The chords of the music: a bass, the three voices of the pad, and the two low and three high tones of the arpeggio. */
 interface Chord { bass: number; pad: number[]; tones: number[] }
@@ -170,132 +172,111 @@ const Bb: Chord = { bass: 46, pad: [58, 62, 65], tones: [62, 65, 72, 74, 77] };
 const Gm: Chord = { bass: 43, pad: [58, 62, 67], tones: [62, 70, 74, 77, 79] };
 const Eb: Chord = { bass: 51, pad: [58, 63, 67], tones: [67, 70, 74, 77, 79] };
 const Am: Chord = { bass: 45, pad: [57, 60, 64], tones: [64, 69, 72, 76, 79] };
-const Dm_Bb: Chord = { bass: 50, pad: [58, 62, 65], tones: [62, 69, 74, 77, 81] };
+const Dm_Bb: Chord = { bass: 50, pad: [58, 62, 65], tones: [62, 70, 74, 77, 81] };
 const Dm_B: Chord = { bass: 50, pad: [59, 62, 65], tones: [62, 69, 74, 77, 81] };
 
 /**
- * One bar of the music. `open` is how far its filters are open, in octaves. The rows have sixteen steps, and a dot is a rest.
- * For the arpeggio, the numbers are the tones of the chord; `toneAt` may change a low one just before the next chord. For the
- * others, - is soft, x is loud, ^ is louder or an octave higher, and ~ holds on. Nobody hears a soft beat: it only pushes the pad and the arpeggio down.
+ * One bar of the music: its chord, how far the filters are open, in octaves, and the tones of the chord that the arpeggio plays: 0
+ * to 4 on each step, and no rests. Some bars have a note of a slow line, or a burst of data from a step to the end.
  */
-type Bar = [
-  chord: Chord, open: number, arpeggio: string, bass: string, beat: string, ticks: string, hiss: string, data: string,
-  line?: number, pad?: string,
-];
-const NONE = "................";
+type Bar = [chord: Chord, open: number, arpeggio: string, line?: number, data?: number];
+/** The music behind the effects. Each part starts on its chord, and as bright. So the music can go from any effect to any part. */
+const HOME: Bar = [Dm, 0.75, "0120130140130121"];
 const PARTS: Bar[][] = [
   // The net at night.
   [
-    [Dm, 0, "0120130140130121", "-.x.-.x.-.x.-.x.", "x...x...x...x...", "...x..xx...x..x.", NONE, NONE],
-    [Dm, 0.5, "0140130120130121", "-.x.-.x.-.x.-.x.", "x...x...x...x...", "...x..xx...x..x.", NONE, "............x~~."],
-    [Bb, 1.25, "0120130140130121", "-.x.-.x.-.x.-.x.", "x...x...x...x...", "...x..xx...x..x.", "..x...x...x...x.", NONE],
-    [Bb, 1.2, "0140130120130121", "-.x.-.x.-.x.-.x.", "x...x...x...x...", "...x..xx...x..x.", "..x...x...x...x.", "..........x~~~~."],
-    [Gm, 0.9, "2013014013012010", "-.x--.x--.x--.x-", "x...x...x...x...", "...x..xx...x..x.", ".-x-.-x-.-x-.-x-", NONE, 74],
-    [Gm, 1.2, "4013012013012010", "-.x--.x--.x--.x-", "x...x...x...x...", "...x..xx...x..x.", ".-x-.-x-.-x-.-x-", "........x~~~~~~.", 72],
-    [Eb, 1.25, "2013014013012010", "-.x.-.x.-.x.-.x.", "x...-...x...-...", "...x..xx...x..x.", NONE, "..........x~~~~.", 70],
-    [Eb, 0.5, "4013012013012010", "-.x.-.x.-.x.-.x.", "x...-...x...-...", "...x..xx...x..x.", NONE, "..........x~~~~.", 70],
+    HOME,
+    [Dm, 0.85, "0140130120130121", 0, 12],
+    [Bb, 1.1, "0120130140130121"],
+    [Bb, 1.1, "0140130120130121", 0, 11],
+    [Gm, 0.95, "2013014013012010", 74],
+    [Gm, 1.2, "4013012013012010", 72, 11],
+    [Eb, 1.15, "2013014013012010", 70],
+    [Eb, 0.85, "4013012013012010", 70, 12],
   ],
-  // The bass runs, and a voice climbs in the dark.
+  // A voice climbs in the dark.
   [
-    [Dm, 0.6, "4.....3.........", "x-^--^--^--^-^-^", "x...x...x...x...", "....x..x....x..x", NONE, NONE],
-    [Dm_Bb, 0.8, "......2.....3...", "--^--^--^--^-^-^", "x...x...x...x...", "....x..x....x..x", NONE, NONE],
-    [Dm_B, 1, "4.....3.........", "x-^--^--^--^-^-^", "x...x...x...x...", "....x..x....x..x", "..x...x...x...x.", NONE],
-    [Dm_Bb, 0.9, "......3.....2...", "--^--^--^--^-^-^", "x...x...x...x...", "....x..x....x..x", "..x...x...x...x.", "..........x~~~~."],
-    [Gm, 0.8, "0123401234012340", "-.x--.x--.x--.x-", "x...x...x...x...", "....x..x....x..x", ".-x-.-x-.-x-.-x-", NONE],
-    [Gm, 1.1, "1234012340123401", "-.x--.x--.x--.x-", "x...x...x...x...", "....x..x....x..x", ".-x-.-x-.-x-.-x-", "............x~~."],
-    [Bb, 1.2, "0123401234012340", "-.x--.x--.x--.x-", "x...x...x...x...", "....x..x....x..x", "..x...x...x...x.", NONE],
-    [Bb, 0.9, "1234012340123401", "--^--^--^--^-^-^", "x...x...x...x...", "....x..x....x..x", "..x...x...x...x.", "......x~......x~"],
+    [Dm, 0.75, "0102010301040103"],
+    [Dm_Bb, 0.8, "0102010301020104"],
+    [Dm_B, 0.95, "0103010401030102"],
+    [Dm_Bb, 0.95, "0104010301020103", 0, 11],
+    [Gm, 0.85, "0123401234012340"],
+    [Gm, 1.1, "1234012340123401", 0, 12],
+    [Bb, 1.2, "0123401234012340"],
+    [Bb, 0.9, "1234012340123401", 0, 11],
   ],
-  // Half as fast, and the bass leaves holes.
+  // Under water.
   [
-    [Am, 1, "0.1.2.3.4.3.2.1.", "x~.x~.x~......-.", "x.......x.......", "....x..x....x...", "....x.......x...", NONE],
-    [Am, 0.9, "0.1.2.3.4.3.2.1.", "x~.x~.x~......-.", "x.......x.......", "....x..x....x...", "....x.......x...", NONE],
-    [Gm, 0.7, "0.1.2.3.4.3.2.1.", "x~.x~.x~......-.", "x.......x.......", "....x..x....x...", "....x.......x...", NONE],
-    [Gm, 0.5, "0.1.2.3.4.3.2.1.", "x~.x~.x~......-.", "x.......x.......", "....x..x....x...", "....x.......x...", "............x~~."],
-    [Dm, 0.5, "4.3.2.1.0.1.2.3.", "x~.x~.x~......-.", "x.......x.......", "....x..x....x...", "..x.x.x...x.x.x.", NONE],
-    [Dm, 0.7, "4.3.2.1.0.1.2.3.", "x~.x~.x~......-.", "x.......x.......", "....x..x....x...", "..x.x.x...x.x.x.", NONE],
-    [Bb, 0.8, "4.3.2.1.0.1.2.3.", "x~.x~.x~......-.", "x.......x.......", "....x..x....x...", "..x.x.x...x.x.x.", NONE],
-    [Bb, 0.5, "4.3.2.1.01234321", "x~.x~.x~......-.", "x.......x.......", "....x..x....x...", "..x.x.x...x.x.x.", "..........x~~~~~"],
+    [Dm, 0.75, "0010203040302010"],
+    [Dm, 0.5, "4030201000102030"],
+    [Am, 0.35, "0010203040302010"],
+    [Am, 0.4, "4030201000102030", 0, 12],
+    [Gm, 0.5, "0010203040302010"],
+    [Gm, 0.75, "4030201000102030", 0, 11],
+    [Bb, 0.95, "0010203040302010"],
+    [Bb, 0.9, "4030201000102030", 0, 12],
   ],
-  // The pad alone, in pulses. Then the others come back, one by one.
+  // And up again.
   [
-    [Gm, 2.2, NONE, "-~~~~~~~........", "x...............", "...x..xx...x..x.", NONE, NONE, 0, "^-^^-^^-^-^^-^^-"],
-    [Gm, 2.1, NONE, NONE, NONE, "...x..xx...x..x.", NONE, NONE, 0, "^-^^-^^-^-^^-^^-"],
-    [Eb, 1.8, NONE, "-~~~~~~~........", NONE, "...x..xx...x..x.", NONE, NONE, 0, "^-^^-^^-^-^^-^^-"],
-    [Eb, 1.3, NONE, NONE, NONE, "...x..xx...x..x.", NONE, "........x~~~~~~.", 0, "^-^^-^^-^-^^-^^-"],
-    [Dm, 0.6, "2...3...4...3...", "-.x.-.x.-.x.-.x.", "x...-...x...-...", "...x..xx...x..x.", NONE, NONE, 0, "x-xx-xx-x-xx-xx-"],
-    [Dm, 0.7, "2.0.3.0.4.0.3.0.", "-.x.-.x.-.x.-.x.", "x...-...x...-...", "...x..xx...x..x.", "..x...x...x...x.", NONE, 0, "x-xx-xx-x-xx-xx-"],
-    [Am, 0.9, "2013014013012010", "-.x--.x--.x--.x-", "x...x...x...x...", "...x..xx...x..x.", "..x...x...x...x.", NONE],
-    [Am, 1.1, "4013012013012010", "-.x--.x--.x--.x-", "x...x...x...x...", "...x..xx...x..x.", ".-x-.-x-.-x-.-x-", "x..x..x..x..x~~~"],
+    [Dm, 0.75, "0130120130120131"],
+    [Dm, 0.95, "0120120120120123", 0, 12],
+    [Gm, 1.2, "0120120120120123"],
+    [Gm, 1.35, "1231231231231234", 0, 11],
+    [Eb, 1.4, "1231231231231234", 77],
+    [Eb, 1.3, "2342342342342342", 74, 12],
+    [Am, 1.15, "2342342342342342", 72],
+    [Am, 0.9, "4324324324324321", 72, 11],
   ],
-  // A new chord in each bar, a slow line above it, and data everywhere.
+  // A new chord in each bar, and a slow line above it.
   [
-    [Bb, 1, "3210321032103210", "-.-^-.-^-.-^-.-^", "x...x...x...x...", "..x..x....x..x..", "..x...x...x...x.", "......^~......^~", 74],
-    [Am, 1.2, "3210321032103210", "-.-^-.-^-.-^-.-^", "x...x...x...x...", "..x..x....x..x..", "..x...x...x...x.", "..............^~", 72],
-    [Gm, 1.4, "3210321032103210", "-.-^-.-^-.-^-.-^", "x...x...x...x...", "..x..x....x..x..", "..x...x...x...x.", "......^~......^~", 70],
-    [Dm, 1.2, "3210321032103210", "-.-^-.-^-.-^-.-^", "x...x...x...x...", "..x..x....x..x..", "..x...x...x...x.", "..........^~~~~.", 69],
-    [Bb, 1.1, "4321432143214321", "-.-^-.-^-.-^-.-^", "x...x...x...x...", "..x..x....x..x..", ".-x-.-x-.-x-.-x-", "......^~......^~", 77],
-    [Am, 1.3, "4321432143214321", "-.-^-.-^-.-^-.-^", "x...x...x...x...", "..x..x....x..x..", ".-x-.-x-.-x-.-x-", "..............^~", 76],
-    [Gm, 1.4, "3210321032103210", "-.-^-.-^-.-^-.-^", "x...x...x...x...", "..x..x....x..x..", "..x...x...x...x.", "......^~......^~", 74],
-    [Eb, 0.8, "3210321032103210", "-.-^-.-^-.-^-.-^", "x...x...x...x...", "..x..x....x..x..", "..x...x...x...x.", "..........^~~~~~", 70],
+    [Dm, 0.75, "3210321032103210"],
+    [Bb, 1, "3210321032103210", 74, 12],
+    [Am, 1.15, "3210321032103210", 72],
+    [Gm, 1.3, "3210321032103210", 70, 12],
+    [Dm, 1.2, "3210321032103210", 69],
+    [Bb, 1.15, "4321432143214321", 77, 12],
+    [Am, 1.25, "4321432143214321", 76],
+    [Gm, 0.95, "3210321032103210", 74, 11],
   ],
 ];
 
 /** A value that changes with time. */
 type Curve = (t: number) => number;
-/** The notes in a row of the score: the step that each one starts at, its sign, and how many steps it lasts. */
-const notesIn = (row: string) =>
-  [...row.matchAll(/[-x^]~*/g)].map(({ 0: note, index }) => ({ i: index, sign: note[0], length: note.length }));
 /** The wave of the bass. A pulse of a fifth has no fifth overtone: that is a major third, which rubs against the minor chords. */
 const reed = (n: number) => pulse(note(n), 0.2);
 /** Each beat pushes the pad and the arpeggio down for a moment. */
-function pushOf(beats: string): Curve {
-  const since = [...beats].map((_, i) => i - (beats.slice(0, i + 1).match(/[-x]\.*$/)?.index ?? -Infinity));
-  const push = hit(0.012, 0.11);
-  return (t) => push((since[Math.floor(t / STEP)] ?? Infinity) * STEP + (t % STEP));
-}
+const push: Curve = (t) => hit(0.012, 0.11)(t % BEAT);
 
 /** If a note is a semitone away from a voice of the pad, in any octave. */
 const rubs = (n: number, { pad }: Chord) => pad.some((voice) => [1, 11].includes(Math.abs(n - voice) % 12));
 /** What the arpeggio plays on step `i`. Its last low tones in a chord also have to fit the next one, or their echo rubs against it. */
 function toneAt(i: number, tone: number, chords: Chord[]): number {
-  const [now, soon] = [chords[i >> 4], chords[(i + 4) >> 4]];
+  const [now, soon] = [chords[i >> 4], chords[(i + 4) >> 4] ?? chords[i >> 4]];
   const others = [soon.tones[tone], now.tones[tone], ...now.tones.slice(2)];
   return (tone < 2 && others.find((n) => !rubs(n, now) && !rubs(n, soon))) || now.tones[tone];
 }
-/** The arpeggio on a soft saw, with its echo. After the chords of its bars comes the one that they lead to. */
-function arpeggio(s: Sound, row: string, chords: Chord[], open: Curve, push: Curve): void {
-  let n = 0;
-  const notes = [...row].map((tone, i) => (n = tone === "." ? n : toneAt(i, +tone, chords)));
+/** The arpeggio on a soft saw, with its echo. */
+function arpeggio(s: Sound, row: string, chords: Chord[], open: Curve): void {
+  const notes = [...row].map((tone, i) => toneAt(i, +tone, chords));
   const hz = melody(notes, STEP, 0.002);
   const gate = hold(0.004, 0.08, 0.022);
-  const loud = (t: number) => {
-    const i = Math.floor(t / STEP);
-    return (row[i] ?? ".") === "." ? 0 : (notes[i] > 71 ? 1 : 0.78) * gate(t % STEP);
-  };
-  const saws = sum(saw((t) => 0.993 * hz(t)), saw((t) => 1.007 * hz(t)));
-  const plucked = filter("low", times(saws, loud), (t) => 560 * open(t) * (1 + 2.2 * Math.exp(-(t % STEP) / 0.045)), 2.2);
+  const loud = (t: number) => (notes[Math.floor(t / STEP)] > 71 ? 1 : 0.78) * gate(t % STEP);
+  const plucked = filter("low", times(saws(hz, 0.993, 1.007), loud), (t) => 560 * open(t) * (1 + 2.2 * Math.exp(-(t % STEP) / 0.045)), 2.2);
   s.fill(times(plucked, (t) => 0.27 * (1 - 0.35 * push(t))));
   s.echo(3 * STEP, 0.35);
 }
 /** Three dark voices that slide from chord to chord. */
-function pad(s: Sound, row: string, chords: Chord[], open: Curve, push: Curve): void {
-  const loud = [...row].map((sign) => (sign === "-" ? 0.5 : sign === "x" ? 1 : 1.7));
+function pad(s: Sound, chords: Chord[], open: Curve): void {
   for (const i of [0, 1, 2]) {
     const hz = melody(chords.map((chord) => chord.pad[i]), BAR, 0.15);
-    const saws = sum(...[0.9952, 1.0007, 1.0051].map((k) => saw((t) => k * hz(t))));
-    let gate = loud[0];
-    const gated = (t: number) => (gate += 0.006 * ((loud[Math.floor(t / STEP)] ?? gate) - gate));
-    s.fill(times(filter("low", saws, (t) => 430 * open(t) ** 0.8, 0.75), (t) => 0.12 * gated(t) * (1 - 0.55 * push(t))));
+    const voices = saws(hz, 0.9952, 1.0007, 1.0051);
+    s.fill(times(filter("low", voices, (t) => 430 * open(t) ** 0.8, 0.75), (t) => 0.12 * (1 - 0.55 * push(t))));
   }
 }
 /** A slow line above the chords. Its notes swell and fade, one in each bar. */
-function line(s: Sound, notes: (number | undefined)[]): void {
-  for (const [bar, n] of notes.entries()) {
-    if (!n) continue;
-    const saws = sum(...[0.998, 1.002].map((k) => saw((t) => k * note(n) * (1 + 0.003 * Math.sin(31 * t)))));
-    s.add(bar * BAR, BAR, times(filter("low", saws, 1000, 0.8), (t) => 0.09 * smooth(t / 0.6)));
-  }
+function line(s: Sound, start: number, n: number): void {
+  const voices = saws((t) => note(n) * (1 + 0.003 * Math.sin(31 * t)), 0.998, 1.002);
+  s.add(start, BAR, times(filter("low", voices, 1000, 0.8), (t) => 0.09 * smooth(t / 0.6)));
 }
 /** A burst of data: grains at pitches that jump about. With `drop` they get lower on the way, like something that rushes by. */
 function data(s: Sound, start: number, seconds: number, grain: number, gain: number, drop = 1): void {
@@ -306,53 +287,43 @@ function data(s: Sound, start: number, seconds: number, grain: number, gain: num
     s.add(start + i * grain, 0.03, times(crack(i + 1, hz, 6, grain / 5), gain * (0.4 + 0.6 * hash(i, seed, 1))));
   }
 }
-/** The music has no drums, but a machine: a bass, a muted pulse on the beat, ticks, hisses, and bursts of data. */
-function machine(s: Sound, chords: Chord[], basses: string, beats: string, ticks: string, hisses: string, bursts: string): void {
-  for (const { i, sign, length } of notesIn(basses)) {
-    const long = (length - 1) * STEP;
-    const bass = filter("low", reed(chords[i >> 4].bass + (sign === "^" ? 12 : 0)), (t) => 380 + 900 * Math.exp(-t / 0.05), 1);
-    s.add(i * STEP, 0.45 + long, times(bass, (t) => (sign === "-" ? 0.33 : 0.55) * hold(0.004, long, 0.09)(t)));
+/** The music has no drums, but a machine with the same rhythm in each bar: a bass, a muted pulse on the beat, ticks and hisses. */
+function machine(s: Sound, start: number, { bass }: Chord): void {
+  const low = (step: number, gain: number) =>
+    s.add(start + step * STEP, 0.45, times(filter("low", reed(bass), (t) => 380 + 900 * Math.exp(-t / 0.05), 1), (t) => gain * hit(0.004, 0.09)(t)));
+  for (const beat of [0, 4, 8, 12]) {
+    low(beat, 0.33);
+    low(beat + 2, 0.55);
+    s.add(start + beat * STEP, 0.2, times(crack(1, 360, 1.3, 0.03), 2));
+    s.add(start + (beat + 2) * STEP, 0.06, times(filter("high", noise(beat + 2), 6500), (t) => 0.2 * hit(0.001, 0.014)(t)));
   }
-  for (const { i, sign } of notesIn(beats)) if (sign === "x") s.add(i * STEP, 0.2, times(crack(1, 360, 1.3, 0.03), 2));
-  for (const { i } of notesIn(ticks)) s.add(i * STEP, 0.03, times(crack(i % 16, 2200 + 2600 * hash(i % 16, i >> 5), 5, 0.0035), 1.1));
-  for (const { i, sign } of notesIn(hisses))
-    s.add(i * STEP, 0.06, times(filter("high", noise(i), 6500), (t) => (sign === "-" ? 0.1 : 0.24) * hit(0.001, 0.014)(t)));
-  for (const { i, sign, length } of notesIn(bursts)) data(s, i * STEP, length * STEP, 0.03, sign === "^" ? 1.4 : 0.8);
+  for (const i of [3, 6, 7, 11, 14]) s.add(start + i * STEP, 0.03, times(crack(i, 2200 + 2600 * hash(i, 1), 5, 0.0035), 1.1));
 }
 
-/** An empty sound for the music. They all have the same scale, so that each instrument is as loud in one file as in the next. */
-const music = (seconds: number) => new Sound(seconds, 0.38, 1.9);
-/** The music gets quiet for a moment at the end of a file, so that nobody hears the cut. Then its echoes fade. */
-const breath = (end: number): Curve => track(smooth, [end - 0.1, 1], [end, 0.4], [end + TAIL, 0]);
-
-/** Eight bars of the music. They lead to the bar that comes after them. */
-function part(bars: Bar[], next: Bar): Sound {
-  const [arpeggios, basses, beats, ticks, hisses, bursts] = [2, 3, 4, 5, 6, 7].map((i) => bars.map((bar) => bar[i]).join(""));
-  const chords = bars.map(([chord]) => chord);
-  const octaves = track((t) => t, ...[...bars, next].map(([, open], i) => [i * BAR, open] as const));
-  const open = (t: number) => 2 ** octaves(t);
-  const push = pushOf(beats);
-  const end = bars.length * BAR;
-  const s = music(end + TAIL);
-  arpeggio(s, arpeggios, [...chords, next[0]], open, push);
-  pad(s, bars.map((bar) => bar[9] ?? "x".repeat(16)).join(""), chords, open, push);
-  line(s, bars.map((bar) => bar[8]));
-  machine(s, chords, basses, beats, ticks, hisses, bursts);
-  return s.room(1.1, 0.25).shape(breath(end));
-}
 /**
- * What goes on behind an effect: one bar of the music. It comes after any chord and before any other, so it only has D and A,
- * which fit them all. It has no beat, or people would hear that the beat jumps. At the start of a run, it rises from nothing.
+ * Plays bars of the music, and keeps what is between two moments, so that it starts with the echoes of what came before. All of
+ * the music has the same `top`, or some files would be louder than others.
  */
-function bed(rises: boolean): Sound {
-  const chord = { bass: 50, pad: [57, 62, 69], tones: [62, 69, 74, 81] };
-  const open = glide(rises ? 0.2 : 1.7, 1.7, BAR);
-  const s = music(BAR + TAIL);
-  arpeggio(s, "0120130120130121", [chord, chord], open, () => 0);
-  pad(s, "x", [chord], open, () => 0);
-  const breathing = breath(BAR);
-  return s.room(1.1, 0.25).shape((t) => breathing(t) * (rises ? Math.min(t / BAR, 1) ** 1.5 : 1));
+function music(bars: Bar[], from: number, to: number): Sound {
+  const s = new Sound(bars.length * BAR, 0.38, 1.9);
+  const chords = bars.map(([chord]) => chord);
+  const octaves = track((t) => t, ...bars.map(([, open], i) => [i * BAR, open] as const));
+  const open = (t: number) => 2 ** octaves(t);
+  arpeggio(s, bars.map(([, , tones]) => tones).join(""), chords, open);
+  pad(s, chords, open);
+  for (const [i, [chord, , , high, burst]] of bars.entries()) {
+    machine(s, i * BAR, chord);
+    if (high) line(s, i * BAR, high);
+    if (burst) data(s, i * BAR + burst * STEP, (16 - burst) * STEP, 0.03, 0.8);
+  }
+  return s.room(1.1, 0.25).cut(from, to);
 }
+/** A part, as if HOME came before and after it. */
+const part = (bars: Bar[]) => music([HOME, ...bars, HOME], BAR, (1 + bars.length) * BAR);
+/** What goes on behind an effect that starts on one of the four steps of a beat: the rest of the bar, in whole pieces. */
+const bed = (step: number) => music([HOME, HOME], BAR + Math.round((step * STEP) / PIECE) * PIECE, 2 * BAR);
+/** At the start of a run, the music rises from nothing. */
+const rise = () => music([[Dm, -2.3, HOME[2]], HOME], 0, BAR).shape((t) => (t / BAR) ** 1.5);
 
 /** A plug that goes in: it scrapes, snaps into place, and the current is on. */
 function plug(s: Sound): void {
@@ -399,7 +370,7 @@ function pearl(s: Sound, start: number, notes: number[], gain: number): void {
 }
 /** A glint runs over a wet pearl: water that glitters, and no clean tones. */
 function glint(s: Sound, start: number, seconds: number, gain: number): void {
-  const pass = (t: number) => Math.sin(Math.PI * Math.min(t / seconds, 1)) ** 2;
+  const pass = (t: number) => wave(t / seconds);
   for (const [i, hz] of [1900, 2750, 3700, 5200].entries())
     s.add(start, seconds, times(filter("band", noise(70 + i), (t) => hz * (1 + 0.15 * pass(t)), 24), (t) => (20 * gain * pass(t)) / (1 + 0.4 * i)));
   s.add(start, seconds, times(filter("band", noise(80), (t) => 2200 + 3600 * pass(t), 1.5), (t) => 0.45 * gain * pass(t)));
@@ -451,7 +422,7 @@ export const SOUNDS: Record<string, () => Sound> = {
     const shake = sine(30);
     s.add(0, 0.95, times(cut, (t) => 1 - 0.25 * (1 - shake(t)) * (1 - span(t, 0.12, 0.22))));
     s.add(0, 0.2, times(thud(8, 1000, 0.03), 0.5));
-    s.add(0.01, 0.4, times(filter("band", sum(noise(6), times(dust(7, 1500), 7)), 4600, 0.8), (t) => 0.13 * hold(0.003, 0.18, 0.05)(t)));
+    s.add(0.01, 0.4, times(filter("band", grit(6, 1500, 7), 4600, 0.8), (t) => 0.13 * hold(0.003, 0.18, 0.05)(t)));
     glass(s, 0.01, 0.36, 45, 0.35);
     return s.room(0.4, 0.15);
   },
@@ -465,7 +436,7 @@ export const SOUNDS: Record<string, () => Sound> = {
     for (let t = 0, i = 0; t < 0.95; t += 1 / blades(t)) blade(water, t, 1 / blades(t), mouth(t), (i += 2));
     const motor = times(filter("band", clicks((t) => 2 * blades(t), 0.1, 4), mouth, 1.6), 24);
     s.add(0, 1, times(drive(sum(played(water), motor), 2), level));
-    s.add(0.45, 0.55, times(filter("low", sum(noise(9), times(dust(10, 1900), 4)), glide(5000, 1200, 0.5)), (t) => 0.25 * hold(0.12, 0.05, 0.14)(t)));
+    s.add(0.45, 0.55, times(filter("low", grit(9, 1900, 4), glide(5000, 1200, 0.5)), (t) => 0.25 * hold(0.12, 0.05, 0.14)(t)));
     for (let i = 0; i < 12; i++) bubble(s, 0.4 + 0.038 * i + 0.03 * hash(i, 1), 350 + 900 * hash(i, 2) ** 1.5, 0.15 + 0.25 * hash(i, 3));
     return s.room(0.4, 0.18);
   },
@@ -527,7 +498,7 @@ export const SOUNDS: Record<string, () => Sound> = {
       zap(s, at, 0.13 + i * 0.06, 1);
       s.add(at, 0.2, times(crack(7 + i, 2600 - i * 500, 0.7, 0.016), 2.2));
     }
-    s.add(0.02, 1.4, times(filter("low", drive(sum(noise(1), times(dust(2, 300), 6)), 1.5), glide(1500, 260, 1)), (t) => 0.9 * hold(0.01, 0.25, 0.3)(t)));
+    s.add(0.02, 1.4, times(filter("low", drive(grit(1, 300, 6), 1.5), glide(1500, 260, 1)), (t) => 0.9 * hold(0.01, 0.25, 0.3)(t)));
     const [draw, arrow, star] = [0.32, 0.55, 0.68];
     for (let i = 0; i < 16; i++) {
       const p = i / 16;
@@ -551,7 +522,7 @@ export const SOUNDS: Record<string, () => Sound> = {
     const shaft = sum(...[[820, 4.2], [1370, 3.4], [2350, 2.8]].map(([hz, gain]) => times(filter("band", noise(hz), hz, 25), gain)));
     const swing = sine(glide(34, 27, 0.3));
     s.add(there + 0.01, 0.45, times(shaft, (t) => (0.5 + 0.5 * swing(t)) * hit(0.004, 0.08)(t)));
-    s.add(spark, 0.12, times(filter("high", sum(noise(9), times(dust(10, 900), 6)), 2600), (t) => 0.12 * hit(0.001, 0.02)(t)));
+    s.add(spark, 0.12, times(filter("high", grit(9, 900, 6), 2600), (t) => 0.12 * hit(0.001, 0.02)(t)));
     for (let i = 0; i < 14; i++) s.add(drawn - (drawn - spark - 0.05) * (1 - i / 14) ** 1.5, 0.05, times(crack(50 + i, 900 + 60 * i + 400 * hash(i, 1), 9, 0.006), 0.45));
     return s.room(0.35, 0.2);
   },
@@ -570,7 +541,7 @@ export const SOUNDS: Record<string, () => Sound> = {
     plug(s);
     const falls = 0.085;
     const fall = glide(4, 0.2, 0.5);
-    const world = sum(...Dm.pad.flatMap((n) => [1, 1.009].map((k) => saw((t) => k * note(n) * fall(t)))));
+    const world = sum(...Dm.pad.map((n) => saws((t) => note(n) * fall(t), 1, 1.009)));
     s.add(falls, 0.75, times(filter("low", world, glide(8000, 700, 0.5), 1.2), (t) => 0.17 * hold(0.02, 0.25, 0.12)(t)));
     const tunnel = filter("band", tube(noise(9), glide(2600, 110, 0.55), 0.93), glide(5200, 700, 0.55), 0.8);
     s.add(falls, 0.7, times(tunnel, (t) => 0.36 * hold(0.04, 0.3, 0.1)(t)));
@@ -593,7 +564,7 @@ export const SOUNDS: Record<string, () => Sound> = {
       Math.max(...pulses.map(([from, full, falls, gone, k]) => k * smooth(span(t, from, full)) * smooth(span(t, gone, falls))));
     /** A part of the hiss. The more pressure there is, the higher it sounds. */
     const jet = (seed: number, low: number, high: number, q: number) =>
-      filter("band", noise(seed), (t) => low + (high - low) * pressure(t), q);
+      filter("band", noise(seed), (t) => lerp(low, high, pressure(t)), q);
     const gas = sum(jet(4, 1750, 4200, 1.2), times(jet(5, 840, 2100, 8), 1.2), times(jet(8, 350, 1150, 0.9), 0.4));
     s.add(hole, 1.74, times(gas, (t) => 1.25 * pressure(t)));
     const current = filter("band", clicks(glide(61, 49, 1.74), 0.12, 6), (t) => 380 + 900 * pressure(t), 2.5);
@@ -624,8 +595,8 @@ export const SOUNDS: Record<string, () => Sound> = {
   "steal-hermes"() {
     const s = new Sound(3);
     const [collapse, hush, burst] = [1.056, 1.184, 1.344];
-    /** The hum of a current: saws that are a little out of tune, without what the speaker cannot play. */
-    const hum = (hz: (t: number) => number) => filter("high", sum(...[1, 1.007, 2.003].map((k) => saw((t) => k * hz(t)))), 190);
+    /** The hum of a current, without what the speaker cannot play. */
+    const hum = (hz: Curve) => filter("high", saws(hz, 1, 1.007, 2.003), 190);
     /** The current jumps over. */
     const arc = (seed: number, hz: Curve) => current(noise(seed), hz, 6);
 
@@ -652,7 +623,7 @@ export const SOUNDS: Record<string, () => Sound> = {
     s.add(0, 1.6, times(filter("low", drive(rising, 1), (t) => 900 * 2 ** (3 * near(t)), 1.2), (t) => (0.2 + 0.28 * near(t)) * stop(t)));
     s.add(0, 1.6, times(filter("band", clicks((t) => 12 * 2 ** ((4.2 * t) / hush), 0.7, 5), 3400, 1.2), (t) => 4 * stop(t)));
     for (let i = 0; i < 10; i++) {
-      const [at, travel] = [0.3 + (collapse - 0.3) * (1 - (1 - i / 9) ** 2), 0.32 - 0.02 * i];
+      const [at, travel] = [lerp(0.3, collapse, 1 - (1 - i / 9) ** 2), 0.32 - 0.02 * i];
       s.add(at - Math.min(travel, at), 0.5, times(whoosh(30 + i, 900, 5200, Math.min(travel, at) / 0.8), 0.5));
       s.add(at, 0.06, times(crack(20 + i, 1300 + 200 * i, 2, 0.008), 0.65));
     }
@@ -690,8 +661,8 @@ export const SOUNDS: Record<string, () => Sound> = {
     s.add(0, 0.4, times(thud(1, 900, 0.06), 0.9));
     s.add(0, 0.7, times(filter("band", times(dust(2, 300), 7), 1300, 1.5), hold(0.03, 0.12, 0.12)));
     /** The water that rushes by falls at first, and rises as the dive gets faster, until it stops at once. */
-    const pitch = (t: number) => (t < 0.7 ? glide(3000, 320, 0.7)(t) : glide(320, 5600, reached - 0.7)(t - 0.7));
-    const rush = (t: number) => (0.5 * Math.exp(-t / 0.2) + 0.1 + 0.9 * (t / reached) ** 2.5) * Math.min(Math.max((reached - t) / 0.012, 0), 1);
+    const pitch = arch(3000, 320, 5600, 0.7, reached - 0.7);
+    const rush = (t: number) => (0.5 * Math.exp(-t / 0.2) + 0.1 + 0.9 * (t / reached) ** 2.5) * clamp((reached - t) / 0.012);
     s.add(0, reached * 1.4, times(filter("band", noise(3), pitch, 1.1), (t) => 1.7 * rush(t)));
     s.add(0, reached * 1.4, times(filter("band", noise(4), (t) => 0.31 * pitch(t), 7), (t) => 4 * rush(t)));
     for (let i = 0; i < 8; i++) surge(s, layer(i), 200 - 12 * i, 0.12 - 0.008 * i, 0.8 + 0.05 * i);
@@ -713,7 +684,7 @@ export const SOUNDS: Record<string, () => Sound> = {
     glint(deep, 2.95, 0.3, 0.14);
     glint(deep, 3.21, 0.3, 0.13);
     s.add(0, 4.15, played(deep.room(2, 0.8)));
-    s.add(back, 0.33, times(filter("band", noise(12), arch(420, 1100, 500, 0.14, 0.17), 1.2), (t) => 0.3 * Math.sin((Math.PI * t) / 0.33) ** 2));
+    s.add(back, 0.33, times(filter("band", noise(12), arch(420, 1100, 500, 0.14, 0.17), 1.2), (t) => 0.3 * wave(t / 0.33)));
     return s;
   },
   /** A stone hits the board, the others rattle, silence. Then a dark blow, current that runs over the board, and the stones turn. */
@@ -752,7 +723,7 @@ export const SOUNDS: Record<string, () => Sound> = {
     const stutter = (t: number) => 0.4 + 0.6 * hash(Math.floor(t * 60), 2);
     const roar = growl(1.1, glide(56, 28, 0.5), glide(600, 4000, hush - lunge));
     hunt.add(lunge, 1.1, times(roar, (t) => 1.25 * (0.1 + swell(hush - lunge)(t)) * stutter(t)));
-    const breath = filter("band", sum(noise(2), times(dust(3, 700), 5)), glide(450, 3200, hush - lunge), 1.3);
+    const breath = filter("band", grit(2, 700, 5), glide(450, 3200, hush - lunge), 1.3);
     hunt.add(lunge, 0.7, times(breath, (t) => 0.7 * swell(hush - lunge)(t)));
     zap(hunt, 0, 0.2, 0.55);
     for (const [i, at] of [0.7, 1.24].entries()) {
@@ -775,8 +746,10 @@ export const SOUNDS: Record<string, () => Sound> = {
 };
 
 /** The run goes on. The app plays the parts one after the other, round and round. */
-for (const [i, bars] of PARTS.entries()) SOUNDS[`music-synthwave-${i + 1}`] = () => part(bars, PARTS[(i + 1) % PARTS.length][0]);
-/** The bar plays one sound at a time, so each sound of a run also comes with the music behind it. */
-const OF_A_RUN = /^(run|breach|barrier|sentry|gate|fracter|killer|decoder)-/;
-for (const [name, make] of Object.entries(SOUNDS))
-  if (OF_A_RUN.test(name)) SOUNDS[`${name}-music`] = () => make().over(bed(name.startsWith("run-")));
+for (const [i, bars] of PARTS.entries()) SOUNDS[`music-synthwave-${i + 1}`] = () => part(bars);
+/** The BUSY Bar plays one sound at a time, so each sound of a run also comes with the music behind it: once for each step of a beat. */
+const OF_A_RUN = /^(breach|barrier|sentry|gate|fracter|killer|decoder)-/;
+for (const [name, make] of Object.entries(SOUNDS)) {
+  if (name.startsWith("run-")) SOUNDS[`${name}-music-1`] = () => make().over(rise());
+  if (OF_A_RUN.test(name)) for (const step of [0, 1, 2, 3]) SOUNDS[`${name}-music-${step + 1}`] = () => make().over(bed(step));
+}

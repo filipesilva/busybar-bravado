@@ -7,15 +7,17 @@ export interface Sprite {
   at(x: number, y: number): Rgb | null;
 }
 
+export const rows = (art: string) => art.trim().split("\n").map((row) => row.trim());
+
 /** A picture from rows of letters. Each letter is a colour, and "." is clear. */
 export function sprite(art: string, colors: Record<string, Rgb>): Sprite {
-  const rows = art.trim().split("\n").map((row) => [...row.trim()]);
-  const w = rows[0].length;
-  rows.forEach((row, y) => {
+  const lines = rows(art);
+  const w = lines[0].length;
+  lines.forEach((row, y) => {
     if (row.length !== w) throw new Error(`row ${y} is ${row.length} wide, not ${w}`);
     for (const ch of row) if (ch !== "." && !colors[ch]) throw new Error(`no colour ${ch}`);
   });
-  return { w, h: rows.length, at: (x, y) => colors[rows[y]?.[x] ?? "."] ?? null };
+  return { w, h: lines.length, at: (x, y) => colors[lines[y]?.[x] ?? "."] ?? null };
 }
 
 /**

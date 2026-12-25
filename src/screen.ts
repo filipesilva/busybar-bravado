@@ -2,8 +2,7 @@ import type { AnimationElement } from "@busy-app/busy-lib";
 import type { Picture, Play } from "./game.ts";
 import { timeout } from "./timeout.ts";
 
-const LAYERS = ["scene", "ice", "over"] as const satisfies (keyof Picture)[];
-type Layer = (typeof LAYERS)[number];
+const LAYERS: (keyof Picture)[] = ["scene", "ice", "over"];
 
 /** Another app can take the screen, and the bar does not tell. So ask now and then. */
 const CHECK_MS = 5000;
@@ -11,7 +10,7 @@ const BACKOFF_MS = 1000;
 const BACKOFF_MAX_MS = 8000;
 
 /** Plays a section of a clip and then its loop. The bar goes from one to the other without a gap, and starts a section again when it is sent again. */
-function play(layer: Layer, { clip, section }: Play): AnimationElement[] {
+function play(layer: keyof Picture, { clip, section }: Play): AnimationElement[] {
   const element: AnimationElement = {
     id: layer,
     type: "animation",
@@ -35,7 +34,7 @@ export interface Screen {
 
 /** Keeps the bar's screen up to date: sends what changed, one request at a time, and the newest picture when several came in the meantime. */
 export function screen(draw: (elements: AnimationElement[]) => Promise<unknown>, report: (err: unknown) => void): Screen {
-  let wanted: Picture | undefined;
+  let wanted: Picture;
   /** The last picture that the bar took. */
   let shown: Partial<Picture> = {};
   let sending = false;
@@ -44,7 +43,7 @@ export function screen(draw: (elements: AnimationElement[]) => Promise<unknown>,
   const timer = timeout();
 
   function send(check = false): void {
-    if (!wanted || sending || stopped) return;
+    if (sending || stopped) return;
     timer.clear();
     const next = wanted;
     // After a failure, nobody knows what is on the screen.

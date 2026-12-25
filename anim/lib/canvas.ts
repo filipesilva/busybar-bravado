@@ -1,4 +1,5 @@
 import type { Pixels } from "./format.ts";
+import { clamp, lerp } from "./math.ts";
 
 /** The front screen. */
 export const W = 72;
@@ -19,24 +20,27 @@ export function hex(color: string): Rgb {
 export const WHITE: Rgb = [1, 1, 1];
 export const BLACK: Rgb = [0, 0, 0];
 
-export const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
+export const mix = (a: Rgb, b: Rgb, t: number): Rgb => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 export const dim = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
+export const add = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 
 /** A gradient through colours that are evenly spaced from 0 to 1. */
 export function ramp(...colors: string[]): (t: number) => Rgb {
   const stops = colors.map(hex);
   return (t) => {
-    const at = Math.min(Math.max(t, 0), 1) * (stops.length - 1);
+    const at = clamp(t) * (stops.length - 1);
     const i = Math.min(Math.floor(at), stops.length - 2);
     return mix(stops[i], stops[i + 1], at - i);
   };
 }
 
 export type Point = readonly [x: number, y: number];
+
+/** A point after a turn around (0, 0), against the clock. */
+export function turned(x: number, y: number, angle: number): Point {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return [x * cos + y * sin, y * cos - x * sin];
+}
 
 /** The distance from a point to the edge of a shape, in pixels: negative inside it. Pixel (x, y) has its centre at x + 0.5, y + 0.5. */
 export type Shape = (x: number, y: number) => number;
@@ -53,7 +57,7 @@ export const line = (x0: number, y0: number, x1: number, y1: number, width: numb
   const [dx, dy] = [x1 - x0, y1 - y0];
   const length2 = dx * dx + dy * dy || 1;
   return (x, y) => {
-    const t = Math.min(Math.max(((x - x0) * dx + (y - y0) * dy) / length2, 0), 1);
+    const t = clamp(((x - x0) * dx + (y - y0) * dy) / length2);
     return Math.hypot(x - x0 - dx * t, y - y0 - dy * t) - width / 2;
   };
 };
@@ -76,7 +80,7 @@ export class Canvas {
   readonly px = new Float32Array(W * H * 4);
 
   /** Makes all of it black. */
-  clear(): void {
+  black(): void {
     for (let i = 0; i < this.px.length; i += 4) this.px.set([0, 0, 0, 1], i);
   }
 
@@ -109,14 +113,14 @@ export class Canvas {
 
   /** Paints a shape, with smooth edges. */
   fill(shape: Shape, c: Rgb, alpha = 1): void {
-    this.each((x, y) => this.paint(x, y, c, alpha * Math.min(Math.max(0.5 - shape(x + 0.5, y + 0.5), 0), 1)));
+    this.each((x, y) => this.paint(x, y, c, alpha * clamp(0.5 - shape(x + 0.5, y + 0.5))));
   }
 
   /** Lights a shape, with smooth edges and a halo that fades over about `halo` pixels. */
   glow(shape: Shape, c: Rgb, k = 1, halo = 0): void {
     this.each((x, y) => {
       const d = shape(x + 0.5, y + 0.5);
-      const core = Math.min(Math.max(0.5 - d, 0), 1);
+      const core = clamp(0.5 - d);
       const around = halo > 0 ? 0.35 * Math.exp(-Math.max(d, 0) / halo) : 0;
       this.light(x, y, c, k * Math.max(core, around));
     });
@@ -124,10 +128,7 @@ export class Canvas {
 
   /** Paints every pixel with what `at` gives for its centre: light, and an alpha that is 1 when left out. Null leaves a pixel as it is. */
   shade(at: (x: number, y: number) => readonly [number, number, number, number?] | null): void {
-    this.each((x, y) => {
-      const c = at(x + 0.5, y + 0.5);
-      if (c) this.paint(x, y, [c[0], c[1], c[2]], c[3] ?? 1);
-    });
+    this.fine(1, at);
   }
 
   /** Like `shade`, but the mean of n by n points in each pixel: for patterns that are finer than a pixel, or that move slowly. */
@@ -166,7 +167,7 @@ export class Canvas {
   }
 
   /** Replaces every pixel by the one that `from` names, for glitches, shakes and zooms. */
-  warp(from: (x: number, y: number) => readonly [number, number]): void {
+  warp(from: (x: number, y: number) => Point): void {
     const src = this.copy();
     this.each((x, y) => {
       const [sx, sy] = from(x, y).map(Math.round);
@@ -176,8 +177,13 @@ export class Canvas {
     });
   }
 
+  /** Moves the whole picture by whole pixels. Its edges fill the gap. */
+  shift(dx: number, dy = 0): void {
+    this.warp((x, y) => [clamp(x - dx, 0, W - 1), clamp(y - dy, 0, H - 1)]);
+  }
+
   /** Bright pixels light their neighbours, like neon. */
-  bloom(k = 0.12): void {
+  bloom(k: number): void {
     const src = this.copy();
     this.each((x, y) => {
       for (let dy = -1; dy <= 1; dy++)

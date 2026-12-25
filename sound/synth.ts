@@ -1,6 +1,9 @@
 export const RATE = 44100;
 
-/** Gives the sample at a time in seconds from its start. Called for each sample in turn, so it can keep a state. */
+/**
+ * Gives the sample at a time in seconds from its start. Called for each sample in turn, so it can keep a state.
+ * So make one for each place: one `sine(220)` in two places of a `sum` sounds like 440.
+ */
 export type Voice = (t: number) => number;
 /** A value that may change with time. */
 type Param = number | ((t: number) => number);
@@ -38,6 +41,8 @@ export function saw(hz: Param): Voice {
     return 2 * phase - 1 - (phase < step ? -1 : 1) * corner ** 2;
   };
 }
+/** Saws that are a little out of tune: each of them plays the pitch times its own number. */
+export const saws = (hz: Param, ...parts: number[]): Voice => sum(...parts.map((k) => saw((t) => k * at(hz, t))));
 export function pulse(hz: number, duty = 0.5): Voice {
   const [a, b] = [saw(hz), saw(hz)];
   for (let i = 0; i < (duty * RATE) / hz; i++) b(0);
@@ -114,6 +119,8 @@ export class Sound {
   readonly level: number;
   readonly top?: number;
   private behind?: Sound;
+  /** How many samples the fade at the end takes. Without a short one at both ends, it clicks. */
+  private fadeOut = 900;
   /**
    * @param level - How loud its loudest place gets: 1 is as loud as the bar can play.
    * @param top - What counts as the loudest place, for sounds that have to match each other. Without it, the sound is measured.
@@ -173,7 +180,16 @@ export class Sound {
     return this;
   }
 
-  /** Lets another sound go on behind this one. The louder this one is, the more the other gives way. */
+  /** What is between two moments, as a sound of its own. It goes on in the next file, so its fade must not be heard. */
+  cut(from: number, to: number): Sound {
+    const out = new Sound(to - from, this.level, this.top);
+    const start = Math.round(from * RATE);
+    out.samples.set(this.samples.subarray(start, start + out.samples.length));
+    out.fadeOut = 60;
+    return out;
+  }
+
+  /** Lets another sound go on behind this one, and is cut where the other ends. The louder this one is, the more the other gives way. */
   over(behind: Sound): this {
     this.behind = behind;
     return this;
@@ -184,19 +200,18 @@ export class Sound {
     const clean = filter("high", (t) => this.samples[Math.round(t * RATE)], 160);
     const out = this.samples.map((_, i) => clean(i / RATE));
     const top = this.top ?? out.reduce((m, s) => Math.max(m, Math.abs(s)), 0);
-    // Without a short fade at both ends it clicks.
-    const fade = (i: number) => Math.min(i / 60, (out.length - 1 - i) / 900, 1);
+    const fade = (i: number) => Math.min(i / 60, (out.length - 1 - i) / this.fadeOut, 1);
     return out.map((s, i) => ((this.level * Math.tanh((1.6 * s) / top)) / Math.tanh(1.6)) * fade(i));
   }
 
-  /** As the bar plays it: 16 bits, one channel. */
+  /** As the bar plays it: 16 bits, one channel. The last four bits are zero, which nobody hears, and it makes the package a quarter smaller. */
   bytes(): Uint8Array {
     const [front, back] = [this.finished(), this.behind?.finished() ?? []];
     let loud = 0;
-    const out = Int16Array.from({ length: Math.max(front.length, back.length) }, (_, i) => {
+    const out = Int16Array.from({ length: back.length || front.length }, (_, i) => {
       const s = front[i] ?? 0;
       loud = Math.max(Math.abs(s), loud * Math.exp(-1 / (0.2 * RATE)));
-      return 31000 * rounded(s + (1 - 0.7 * loud) * (back[i] ?? 0));
+      return 16 * Math.round((31000 / 16) * rounded(s + (1 - 0.7 * loud) * (back[i] ?? 0)));
     });
     return new Uint8Array(out.buffer);
   }

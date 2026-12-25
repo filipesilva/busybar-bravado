@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { type TestContext, test } from "node:test";
+import { setImmediate as settle } from "node:timers/promises";
 import settings from "../src/appmeta/settings.json" with { type: "json" };
-import { EFFECT_MS, MUSIC } from "../src/speaker.ts";
+import { MUSIC, effectMs } from "../src/speaker.ts";
 import { mockTimers } from "./timers.ts";
 
 /** Node knows neither the paths of tsconfig.json nor, unless it is told, what is JSON. */
@@ -13,7 +14,9 @@ registerHooks({
   },
 });
 
-/** Starts the app on a bar with these settings. Without them, the bar fails to give any. */
+const DEFAULTS = Object.fromEntries(Object.entries(settings.fields).map(([id, field]) => [id, field.default]));
+
+/** Starts the app on a bar with these settings, and the defaults for the others. Without them, the bar fails to give any. */
 async function start(t: TestContext, values?: object) {
   const pending = mockTimers(t);
   t.mock.method(Math, "random", () => 0.99);
@@ -24,14 +27,13 @@ async function start(t: TestContext, values?: object) {
     __BUSY_ADDR__: "bar",
     listen: (_type: string, to: typeof handler) => ((handler = to), () => (handler = undefined)),
     fetch: async (url: string, { method, body }: RequestInit) => {
-      if (url.includes("/settings")) return values ? Response.json({ values }) : new Response("", { status: 503 });
+      if (url.includes("/settings")) return values ? Response.json({ values: { ...DEFAULTS, ...values } }) : new Response("", { status: 503 });
       const { path, elements } = JSON.parse((body as string) ?? "{}");
       if (url.includes("/audio/")) heard.push(method === "DELETE" ? "silence" : path);
       else drawn.push(elements[0].path);
       return Response.json({});
     },
   });
-  const settle = () => new Promise((done) => setImmediate(done));
   const press = (key: string, action = "press") => handler?.({ key, action });
   const turn = (delta: number) => handler?.({ key: "encoder", delta });
   const wait = async (ms: number) => (t.mock.timers.tick(ms), await settle());
@@ -43,7 +45,7 @@ async function start(t: TestContext, values?: object) {
 const sound = (name: string) => (name === "silence" ? name : `sounds/${name}.snd`);
 
 for (const [values, ...sounds] of [
-  [{}, "run-bravado-music", MUSIC[0], "barrier-bran-music", "breach-pinhole-threading-music", "silence"],
+  [{}, "run-bravado-music-1", MUSIC[0], "barrier-bran-music-1", "breach-pinhole-threading-music-1", "silence"],
   [{ music: false }, "run-bravado", "barrier-bran", "silence", "breach-pinhole-threading", "silence"],
   [{ sound: false }],
 ] as const)
@@ -53,7 +55,7 @@ for (const [values, ...sounds] of [
     assert.deepEqual(heard, sounds.slice(0, 1).map(sound), "at once, and not when the button goes up");
     press("start", "release");
     press("start", "short");
-    await wait(EFFECT_MS);
+    await wait(effectMs(0) + 50);
     turn(1);
     turn(-1);
     press("start");

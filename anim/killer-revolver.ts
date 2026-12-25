@@ -1,6 +1,6 @@
 // Revolver: a revolver of teal neon fires one yellow shot to the left, for one subroutine.
 // It kicks up, its hammer cocks, its cylinder turns to the next chamber, and it fades.
-import { BLACK, Canvas, WHITE, hex, line, mix, ramp } from "./lib/canvas.ts";
+import { BLACK, Canvas, WHITE, hex, line, mix, ramp, turned } from "./lib/canvas.ts";
 import { TAU, clamp, easeOut, flash, hash, lerp, span, track } from "./lib/math.ts";
 import { FRAME, NOTHING, STRIKE, type Scene, part } from "./lib/scene.ts";
 import { sprite, stamp } from "./lib/sprite.ts";
@@ -99,9 +99,8 @@ function star(c: Canvas, { x: cx, y: cy }: Spot, rays: (readonly [number, number
   c.each((x, y) => {
     const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
     const deep = Math.max(1 - Math.hypot(dx, dy) / wide, ...rays.map(([angle, length]) => {
-      const along = dx * Math.cos(angle) + dy * Math.sin(angle);
-      const off = Math.abs(dy * Math.cos(angle) - dx * Math.sin(angle));
-      return along < 0 ? 0 : 1 - along / length - off / wide;
+      const [along, off] = turned(dx, dy, angle);
+      return along < 0 ? 0 : 1 - along / length - Math.abs(off) / wide;
     }));
     if (deep > 0) c.paint(x, y, FIRE(heat * (0.55 + 0.6 * deep)));
   });

@@ -40,7 +40,7 @@ export const STRIKE = { frame: 2, t: 2 * FRAME, x: 26, y: 8 } as const;
 /** One clear frame, for a clip that is over. */
 export const NOTHING: Part = { frames: 1, draw: () => {} };
 
-export const seconds = (s: number) => Math.round(s * FPS);
+export const framesIn = (s: number) => Math.round(s * FPS);
 
-/** A part that lasts `s` seconds. */
-export const part = (s: number, draw: Part["draw"]): Part => ({ frames: seconds(s), draw });
+/** A part of about `s` seconds: for 8 it has 248 frames, which take 7.936. So in a loop, `p` comes round, and `t / 8` does not. */
+export const part = (s: number, draw: Part["draw"]): Part => ({ frames: framesIn(s), draw });

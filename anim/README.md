@@ -16,6 +16,28 @@ One file for each card, named after what it is for and the card: `barrier-bran.t
 
 `lib/` has what they share: [canvas.ts](lib/canvas.ts) (colour, light, shapes), [math.ts](lib/math.ts) (time, easing, noise), [sprite.ts](lib/sprite.ts) (small pictures from letters), [scene.ts](lib/scene.ts) (what a card is made of), [format.ts](lib/format.ts) (the `.anim` file).
 
+## A small card
+
+A whole breaker can be as small as this `killer-mimic.ts`. A ray from the runner strikes the ice, and fades:
+
+```ts
+import { hex, line } from "./lib/canvas.ts";
+import { lerp, span } from "./lib/math.ts";
+import { NOTHING, STRIKE, type Scene, part } from "./lib/scene.ts";
+
+export default {
+  over: true,
+  intro: part(0.4, (c, _p, t) => {
+    const tip = lerp(72, STRIKE.x, span(t, 0, STRIKE.t));
+    const light = 1 - span(t, STRIKE.t, 0.35);
+    c.glow(line(72, STRIKE.y, tip, STRIKE.y, 2), hex("#FF2BD6"), light, 1);
+  }),
+  loop: NOTHING,
+} satisfies Scene;
+```
+
+Each section is a `part`: its length in seconds, and a function that draws one frame. Use `t`, the time in seconds, for what happens at a moment, and `p`, which goes from 0 to just under 1, for what goes round in a loop. To see every frame over an ice: `EVERY=1 npm run anim sheet out.png run-bravado:loop+sentry-archer:hit+killer-mimic`.
+
 ## Tools
 
 ```sh
@@ -33,7 +55,7 @@ npm run anim build barrier                                                      
 - Three layers: the run or another full picture, the ice over it, and a breaker or the jack-out over both. A clip with `over: true` starts clear, so what is below shows where it draws nothing.
 - The bar plays a section once, and then the loop for ever. `intro` plays when the card comes on, the others when someone presses a button.
 - Any clip can follow any other at any moment, and any section can start at any moment, also in the middle of itself: people press the buttons many times in a second. So a section has to look right after any picture, and has to show something in its first three frames.
-- The end of a loop runs into its start. Everything that moves in a loop goes through a whole number of turns. All the other sections end where the loop starts.
+- The end of a loop runs into its start. Everything that moves in a loop goes through a whole number of turns. All the other sections end where the loop starts: an intro of 0.7 seconds can draw the loop at the time `t - 0.7`.
 
 ## Ice and breakers
 

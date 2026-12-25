@@ -3,6 +3,7 @@
 import { BLACK, type Canvas, type Rgb, type Shape, W, WHITE, dim, hex, mix, ramp } from "./lib/canvas.ts";
 import { bump, clamp, flash, fract, hash, lerp, noise, smooth, span, wrap } from "./lib/math.ts";
 import { FPS, type Scene, part } from "./lib/scene.ts";
+import { rows } from "./lib/sprite.ts";
 
 /** Frames in a beat: 125 beats a minute. */
 const BEAT = 15;
@@ -55,8 +56,6 @@ const COLORS: Record<string, Rgb> = {
   m: hex("#0A0000"),
   t: hex("#F05028"),
 };
-
-const rows = (art: string) => art.trim().split("\n").map((row) => row.trim());
 
 const CALM = rows(`
   .......kkkkkkkkkk.......

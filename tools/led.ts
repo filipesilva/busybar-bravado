@@ -1,6 +1,7 @@
 // Pictures of the bar's screen, drawn as round LEDs, for previews and the README.
-import { deflateSync } from "node:zlib";
+import { crc32, deflateSync } from "node:zlib";
 import { H, LED_GAMMA, W } from "../anim/lib/canvas.ts";
+import type { Pixels } from "../anim/lib/format.ts";
 
 export interface Image {
   w: number;
@@ -32,9 +33,9 @@ const DIGITS = ["75557", "26227", "71747", "71717", "55711", "74717", "74757", "
 
 /**
  * Draws screens as LEDs, `size` pixels each, in a grid with `cols` columns that reads left to right and then down.
- * A screen is 72×16 RGBA or RGB values, as the bar gets them. A label is written over each, when there are any.
+ * A label is written over each, when there are any.
  */
-export function led(screens: Uint8ClampedArray[], size = 10, cols = 1, labels: number[] = []): Image {
+export function led(screens: Pixels[], size: number, cols = 1, labels: number[] = []): Image {
   const head = labels.length ? 14 : 0;
   const margin = 4;
   const [cw, ch] = [W * size + margin * 2, H * size + margin * 2 + head];
@@ -44,10 +45,9 @@ export function led(screens: Uint8ClampedArray[], size = 10, cols = 1, labels: n
   const mask = dot(size);
   screens.forEach((screen, n) => {
     const [ox, oy] = [(n % cols) * cw + margin, Math.floor(n / cols) * ch + margin + head];
-    const bytes = screen.length / (W * H);
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
-        const at = (y * W + x) * bytes;
+        const at = (y * W + x) * 4;
         const on = [0, 1, 2].map((k) => Math.max(MONITOR[screen[at + k]], OFF));
         for (let i = 0; i < mask.length; i++) {
           const to = ((oy + y * size + Math.floor(i / size)) * w + ox + x * size + (i % size)) * 3;
@@ -69,19 +69,11 @@ export function led(screens: Uint8ClampedArray[], size = 10, cols = 1, labels: n
   return { w, h, rgb };
 }
 
-const CRC = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-
 function chunk(type: string, data: Uint8Array): Buffer {
   const body = Buffer.concat([Buffer.from(type), data]);
-  let crc = 0xffffffff;
-  for (const b of body) crc = CRC[(crc ^ b) & 255] ^ (crc >>> 8);
   const [length, end] = [Buffer.alloc(4), Buffer.alloc(4)];
   length.writeUInt32BE(data.length);
-  end.writeUInt32BE((crc ^ 0xffffffff) >>> 0);
+  end.writeUInt32BE(crc32(body));
   return Buffer.concat([length, body, end]);
 }
 
@@ -100,7 +92,7 @@ export function png({ w, h, rgb }: Image): Buffer {
 }
 
 /** Puts one screen over another, as the bar does: it mixes the values, not the light. */
-export function over(under: Uint8ClampedArray, top: Uint8ClampedArray): Uint8ClampedArray {
+export function over(under: Pixels, top: Pixels): Pixels {
   const out = new Uint8ClampedArray(under);
   for (let i = 0; i < out.length; i += 4) {
     const a = top[i + 3] / 255;

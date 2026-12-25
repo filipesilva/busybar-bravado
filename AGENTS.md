@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for AI coding agents working on `Netrunner` (`io.filipesilva.netrunner`), a JavaScript application for the BUSY Bar. See [DEVELOPMENT.md](./DEVELOPMENT.md) for the structure of the app, its commands, and how to add a card.
+Instructions for AI coding agents working on `Bravado` (`io.filipesilva.netrunner`), a JavaScript application for the BUSY Bar. See [DEVELOPMENT.md](./DEVELOPMENT.md) for the structure of the app, its commands, and how to add a card.
 
 The app runs on the bar itself, in the firmware's embedded [JerryScript](https://compat-table.github.io/compat-table/es2016plus/#jerryscript3_0_0) runtime. It is not Node.js and not a browser.
 
@@ -90,7 +90,7 @@ When in doubt, choose the cheaper option: a slower refresh, fewer requests, less
 - Colors are `#RRGGBBAA`.
 - `listen("input", handler)` delivers `ok`, `start` and `back` with a `press`, `release`, `short`, `long` or `repeat` action, and `encoder` with a direction and a `delta` of `1` or `-1`. It returns an unbind function.
 - **Start and OK act on `press`, and Back on `short`.** Players press Start once for each subroutine and want to see the shot at once, and `short` does not come at all when a button is held for 0.3 s. Never act on both: each press also sends `release` and `short` or `long`. A long Back does not reach the app: the bar ends it.
-- The bar plays one sound at a time, and a new one cuts the old one. So each sound of a run also has a version with one bar of the music behind it, and then `src/speaker.ts` goes on with the next part. The bar cannot repeat a sound, and does not stop it when it ends the app: keep each part short. The volume belongs to the whole bar, so the app leaves it alone.
+- The bar plays one sound at a time, and a new one cuts the old one. So each sound of a run also has versions with the music behind it, one for each sixteenth note of a beat, and then `src/speaker.ts` goes on with the next part. The run has to sound like one piece: keep the beat and the rhythm of the bass the same in all of the music. The bar plays 44,643 samples a second, not 44,100, so a file ends 1.2% sooner than its length says. The bar cannot repeat a sound, and does not stop it when it ends the app: keep each part short. The volume belongs to the whole bar, so the app leaves it alone.
 - Settings are described in `src/appmeta/settings.json`. Read them with `loadValues(APP)` from `@shared/settings` and fall back to the defaults in code when it rejects. Apps cannot write their settings; the user changes them on the device or in the web interface, and new values apply on the next launch. Do not put secrets in settings files. Leave `version` in `settings.json` as it is: a new one resets everything that the user chose. A value that no longer exists goes back to its default by itself.
 
 ## Code rules
@@ -107,7 +107,7 @@ When in doubt, choose the cheaper option: a slower refresh, fewer requests, less
 
 ## Before finishing
 
-Run `npm run typecheck`, `npm test` and `npm run build`, then check:
+Run `npm run typecheck`, `npm test`, `npm run anim check` and `npm run build`, then check:
 
 - [ ] The app quits cleanly when `back` (or the app's quit action) is used: no timer or listener outlives it.
 - [ ] No path leaks an interval, timeout or listener; errors do not leave timers running.

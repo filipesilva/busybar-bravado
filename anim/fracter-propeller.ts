@@ -79,7 +79,7 @@ function churn(c: Canvas, t: number): void {
 function wake(c: Canvas, t: number): void {
   const x0 = at(t) + 3;
   const long = 34;
-  const calm = span(t, 0.34, 0.56);
+  const calm = span(t, THROUGH, GONE);
   if (calm === 1) return;
   c.fine(2, (x, y) => {
     const along = (x - x0) / long;

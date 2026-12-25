@@ -2,12 +2,12 @@
 // through the upper edge. The tablet flares up in gold, and everybody raises a glass. Then the next quarter begins.
 import { BLACK, type Canvas, H, type Rgb, dim, hex, mix, ramp } from "./lib/canvas.ts";
 import { TAU, bump, clamp, easeOut, flash, loopNoise, noise, overshoot, smooth, span, wrap } from "./lib/math.ts";
-import { FRAME, type Scene, part, seconds } from "./lib/scene.ts";
+import { FRAME, type Scene, framesIn, part } from "./lib/scene.ts";
 import { sprite, stamp } from "./lib/sprite.ts";
 
 const LOOP_S = 6.4;
 const INTRO_S = 0.7;
-const LOOP = seconds(LOOP_S) * FRAME;
+const LOOP = framesIn(LOOP_S) * FRAME;
 /** When the curve jumps up. */
 const RISES = [0.3, 0.8, 1.25, 1.65, 2, 2.3, 2.55, 2.75, 2.95];
 /** When it breaks through, when the glasses go up once more, and when the next quarter begins. */
@@ -111,7 +111,6 @@ const TOAST = `
   kkk.
   kk..
   kk..`;
-const inLoop = (t: number) => wrap(t, LOOP);
 /** How golden the light is, from 0 to 1. */
 const wealth = (t: number) => easeOut((t - BREAK) / 0.25) * (1 - smooth(span(t, RETURN, RETURN + RETURN_S)));
 
@@ -186,7 +185,7 @@ function people(c: Canvas, t: number, away: number): void {
 
 /** `t` is the time in the loop. `on` is how far the scene is switched on, from 0 to 1. */
 function party(c: Canvas, t: number, on = 1): void {
-  const now = inLoop(t);
+  const now = wrap(t, LOOP);
   const tick = now - (RISES.findLast((at) => now >= at) ?? now - LOOP);
   haze(c, t / LOOP, 80 * on - 10, 0.25 * flash(tick, 0.35) + 0.8 * (1 - on) ** 2);
   ring(c, now);
@@ -197,6 +196,6 @@ function party(c: Canvas, t: number, on = 1): void {
 }
 
 export default {
-  intro: part(INTRO_S, (c, p, t) => party(c, t - seconds(INTRO_S) * FRAME, p)),
+  intro: part(INTRO_S, (c, p, t) => party(c, t - framesIn(INTRO_S) * FRAME, p)),
   loop: part(LOOP_S, (c, _p, t) => party(c, t)),
 } satisfies Scene;

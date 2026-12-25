@@ -11,7 +11,7 @@ const BREAKERS = { barrier: "fracter", sentry: "killer", gate: "decoder" } as co
 type Ice = keyof typeof BREAKERS;
 type Breaker = (typeof BREAKERS)[Ice];
 
-/** Cards for the big moments of a game. */
+/** Cards for the big moments of a game, in the order of the wheel. Byte! stays last, because it comes during a breach: from there it is two or three steps back. */
 export const MOMENTS = ["deep-dive", "myoshu", "byte"] as const;
 type Moment = (typeof MOMENTS)[number];
 const isMoment = (stop: string): stop is Moment => (MOMENTS as readonly string[]).includes(stop);
@@ -85,7 +85,7 @@ export function game(
   let breach: string | undefined;
   /** If a subroutine has fired in this run. */
   let hurt = false;
-  const picture: Picture = { scene: null, ice: null, over: null };
+  let picture: Picture = { scene: null, ice: null, over: null };
   const last: Partial<Record<Role, string>> = {};
   const timer = timeout();
 
@@ -98,7 +98,11 @@ export function game(
     return `${role}-${card}`;
   }
 
-  const update = (sound?: string) => show({ ...picture }, sound, RUN.includes(stop) || !!breach);
+  /** Changes some layers. The others play on. */
+  function update(layers: Partial<Picture>, sound?: string): void {
+    picture = { ...picture, ...layers };
+    show(picture, sound, RUN.includes(stop) || !!breach);
+  }
 
   function go(to: Stop, clip = clipFor(to)): void {
     timer.clear();
@@ -107,12 +111,12 @@ export function game(
     if (REST.includes(to)) home = { stop: to, clip };
     if (to !== "steal" && to !== "score") breach = to === "breach" ? clip : undefined;
     stop = to;
-    picture.ice = picture.over = null;
+    const layers: Partial<Picture> = { ice: null, over: null };
     const calm = to === "jackout" && !hurt;
-    picture[to === "jackout" ? "over" : to in BREAKERS ? "ice" : "scene"] = { clip, section: calm ? "calm" : "intro" };
+    layers[to === "jackout" ? "over" : to in BREAKERS ? "ice" : "scene"] = { clip, section: calm ? "calm" : "intro" };
     if (to === "jackout") timer.set(back, JACKOUT_MS);
     // Behind an ice the run goes on, and so does its music.
-    update(REST.includes(to) || passed ? undefined : calm ? `${clip}-calm` : clip);
+    update(layers, REST.includes(to) || passed ? undefined : calm ? `${clip}-calm` : clip);
   }
 
   /** From an agenda to where it was called, and from a run to the side that started it, with the next card. */
@@ -120,29 +124,23 @@ export function game(
     if (stop === "breach" || stop === "jackout") return go(home.stop);
     if (!breach) return go(home.stop, home.clip);
     stop = "breach";
-    picture.scene = { clip: breach, section: "loop" };
-    update();
-  }
-
-  /** Plays a section of the clip that is on a layer. */
-  function again(layer: keyof Picture, section: string): string {
-    const { clip } = picture[layer]!;
-    picture[layer] = { clip, section };
-    return clip;
+    update({ scene: { clip: breach, section: "loop" } });
   }
 
   const acts: Record<Act, () => void> = {
     break() {
-      again("ice", "hit");
-      picture.over = { clip: clipFor(BREAKERS[stop as Ice]), section: "intro" };
-      update(picture.over.clip);
+      const clip = clipFor(BREAKERS[stop as Ice]);
+      update({ ice: { ...picture.ice!, section: "hit" }, over: { clip, section: "intro" } }, clip);
     },
     fire() {
       hurt = true;
-      picture.over = null;
-      update(`${again("ice", "fire")}-fire`);
+      const { clip } = picture.ice!;
+      update({ ice: { clip, section: "fire" }, over: null }, `${clip}-fire`);
     },
-    play: () => update(again("scene", "play")),
+    play() {
+      const { clip } = picture.scene!;
+      update({ scene: { clip, section: "play" } }, clip);
+    },
     back,
   };
 
