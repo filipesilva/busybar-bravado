@@ -61,14 +61,14 @@ Leave `version` in `settings.json` as it is: a new one resets everything that pe
 
 The BUSY Bar plays one file at a time. It cannot mix, repeat, or start in the middle of one. The music still has to sound like one piece, whatever the players press. So it is in many files:
 
-- `music-synthwave-1` to `-5` are its parts, eight bars each. The app plays one after the other, round and round.
-- `<name>-music-1` to `-4` are a sound of a run with the music behind it. `-1` starts on a beat, and the others one, two and three sixteenth notes after it: the app plays the one that keeps the beat. A new bar begins with this beat, and after it comes the next part.
+- `music-synthwave-1` to `-20` are the music, two bars each. The app plays one after the other, round and round. Four of them make a part. A run starts with the next part, and so does the music after a steal.
+- `<name>-music-1` to `-4` are a sound of a run with the music behind it. `-1` starts on a beat, and the others one, two and three sixteenth notes after it: the app plays the one that keeps the beat. A new bar begins with this beat, and after it comes the next file. So the music goes on where it was.
 
-Each part starts on the chord of `HOME`, the bar behind the sounds. And the beat, the hisses and the rhythm of the bass are the same in every bar. So the music can go from any sound to any part. Only a steal plays alone.
+`BEHIND`, the bar behind the sounds, has to fit after and before any other bar. So its chord has a note of each of the other chords, and its four beats are alike. It must not sound like the start of a part, or players think that each sound sets the music back. The beat, the hisses and the rhythm of the bass are the same in every bar. And the music gets softer for a moment before each beat, to hide where a file ends. Only a steal plays alone.
 
-The notes are in `PARTS` in `sound/sounds.ts`, and `MUSIC` in `src/speaker.ts` has the number of each part. After a change in one part, `npm run sound music-synthwave-3` is enough. After any other change, run it without a name.
+The notes are in `PARTS` in `sound/sounds.ts`, and `MUSIC` in `src/speaker.ts` has the names of the files. After a change in the parts, `npm run sound music- run-` is enough: the first bar is also behind the start of a run. After any other change, run it without a name.
 
-The BUSY Bar goes to the next file only every 2048 samples, so a bar of the music is 46 times that long. It also plays a file 1.2% faster than its 44,100 samples a second. When you change the tempo or the length of the parts, also change the times in `src/speaker.ts`: `npm test` compares them with the files.
+The BUSY Bar goes to the next file only every 2048 samples, so a bar of the music is 46 times that long. It also plays a file 1.2% faster than its 44,100 samples a second. When you change the tempo or the length of the files, also change the times in `src/speaker.ts`: `npm test` compares them with the files.
 
 ## Commands
 

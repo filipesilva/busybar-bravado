@@ -8,7 +8,7 @@ import { hash } from "../anim/lib/math.ts";
 import settings from "../src/appmeta/settings.json" with { type: "json" };
 import { JACKOUT_MS, MOMENTS, type Picture, type Play, ROLES, type Role, game } from "../src/game.ts";
 import { screen } from "../src/screen.ts";
-import { MUSIC, PART_MS, STEAL_MS, effectMs, speaker } from "../src/speaker.ts";
+import { MUSIC, MUSIC_MS, STEAL_MS, effectMs, speaker } from "../src/speaker.ts";
 import { mockTimers } from "./timers.ts";
 
 const CARDS = {
@@ -281,36 +281,40 @@ test("each event has its sound", (t) => {
   ]);
 });
 
-test("the music of a run goes on behind each effect and after it, part by part", (t) => {
+test("the music of a run goes on behind each effect and after it, file by file", (t) => {
   mockTimers(t);
   const heard: string[] = [];
   const { play, stop } = speaker((sound) => heard.push(sound), () => heard.push("silence"));
   const wait = (ms: number) => (t.mock.timers.tick(ms), heard.splice(0));
-  let parts = 0;
-  const next = () => MUSIC[parts++ % MUSIC.length];
+  const file = (n: number) => `music-synthwave-${n}`;
   play(undefined, false);
   assert.deepEqual(wait(60000), [], "nothing to stop");
   play("run", true);
   assert.deepEqual(wait(effectMs(0)), ["run-music-1"]);
-  assert.deepEqual(wait(50), [next()]);
+  assert.deepEqual(wait(50), [file(1)]);
   play(undefined, true);
-  assert.deepEqual(wait(PART_MS - 50), [], "the music just goes on");
-  assert.deepEqual(wait(40), [next()]);
+  assert.deepEqual(wait(MUSIC_MS - 50), [], "the music just goes on");
+  assert.deepEqual(wait(40), [file(2)]);
   play("shot", true);
   play(undefined, true);
   assert.deepEqual(wait(effectMs(0)), ["shot-music-1"], "the shot is not cut");
-  assert.deepEqual(wait(50), [next()]);
+  assert.deepEqual(wait(50), [file(3)]);
+  assert.ok(MUSIC_MS <= 2 * effectMs(0), "a file is short, so the music goes on about where it was");
   play("steal-a", true);
   assert.deepEqual(wait(STEAL_MS - 1), ["steal-a"], "the music holds its breath");
-  assert.deepEqual(wait(1), [next()]);
+  assert.deepEqual(wait(1), [file(5)], "and comes back with its next part");
   play(undefined, true);
   assert.deepEqual(wait(0), []);
   play("steal-a", true);
   play(undefined, true);
-  assert.deepEqual(wait(0), ["steal-a", next()], "the steal ends with its picture");
-  for (let i = 0; i < 2 * MUSIC.length; i++) assert.deepEqual(wait(PART_MS + 50), [next()]);
+  assert.deepEqual(wait(0), ["steal-a", file(9)], "the steal ends with its picture");
+  for (let i = 9; i < 50; i++) assert.deepEqual(wait(MUSIC_MS + 50), [file((i % 20) + 1)]);
   play(undefined, false);
   assert.deepEqual(wait(60000), ["silence"], "back at rest");
+  play("run", true);
+  assert.deepEqual(wait(effectMs(0) + 50), ["run-music-1", file(13)], "the next run starts with another part");
+  play(undefined, false);
+  assert.deepEqual(wait(0), ["silence"]);
   play("run", true);
   for (let i = 0; i < 2; i++) play(undefined, false);
   assert.deepEqual(wait(60000), ["run-music-1", "silence"], "no music after the run");
@@ -351,7 +355,7 @@ test("the sounds of a run are as long as the app plays them", () => {
     const { size } = statSync(new URL(file, SOUNDS));
     const ms = size / 2 / 44.643;
     const version = file.match(/-music-(\d)/)?.[1];
-    const exact = version ? effectMs(+version - 1) : file.startsWith("music-") ? PART_MS : undefined;
+    const exact = version ? effectMs(+version - 1) : file.startsWith("music-") ? MUSIC_MS : undefined;
     const most = file.startsWith("steal-") ? STEAL_MS : files.includes(file.replace(".snd", "-music-1.snd")) ? effectMs(0) : Infinity;
     if (exact) assert.ok(size % 4096 === 0 && Math.abs(ms - exact) < 0.01, `${file} does not fit the times in src/speaker.ts`);
     else assert.ok(ms <= most, `${file} is cut by the music`);
@@ -376,15 +380,15 @@ test("the music stays in time when its timers come late", (t) => {
   const { play } = speaker(() => heard++, () => {});
   const wait = (ms: number) => (t.mock.timers.tick(ms), heard);
   play(undefined, true);
-  assert.equal(wait(PART_MS), 1);
+  assert.equal(wait(MUSIC_MS), 1);
   assert.equal(wait(60), 2, "late");
-  assert.equal(wait(PART_MS - 60), 2);
-  assert.equal(wait(40), 3, "and the next part is not late for that");
+  assert.equal(wait(MUSIC_MS - 60), 2);
+  assert.equal(wait(40), 3, "and the next file is not late for that");
   for (const hour of [3600000, -3600000]) {
     clock += hour;
     const before = heard;
-    assert.equal(wait(PART_MS), before + 1, "the clock was set");
-    assert.equal(wait(PART_MS), before + 1);
+    assert.equal(wait(MUSIC_MS), before + 1, "the clock was set");
+    assert.equal(wait(MUSIC_MS), before + 1);
     assert.equal(wait(40), before + 2);
   }
 });
@@ -507,7 +511,7 @@ function cardsOf(role: Role): string[] {
 
 test("there is a file for all that the app plays, and no others", (t) => {
   mockTimers(t);
-  const sounds = new Set<string>();
+  const sounds = new Set(MUSIC);
   const clips: Record<string, { layer: string; played: Set<string> }> = {};
   const [mixed, alone] = [1, 2].map(() => speaker((sound) => sounds.add(sound), () => {}));
   const cards = Object.fromEntries(ROLES.map((role) => [role, cardsOf(role)])) as Record<Role, string[]>;

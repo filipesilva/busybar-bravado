@@ -1,17 +1,20 @@
 // Sure Gamble, as in the core set: a hand with red nails holds up a fan of dark cards, and two pale eyes look at you.
 // Lady Luck is the big ring on her middle finger: it charges, it flashes, and the cards are no longer the same. Then she winks.
-import { BLACK, type Canvas, type Point, type Rgb, WHITE, add, box, circle, dim, hex, mix, ramp, turned } from "./lib/canvas.ts";
+import { type Canvas, type Point, type Rgb, WHITE, add, box, circle, dim, hex, mix, ramp, turned } from "./lib/canvas.ts";
 import { TAU, bump, clamp, flash, fract, hash, lerp, loopNoise, smooth, span, track, wrap } from "./lib/math.ts";
 import { type Scene, part } from "./lib/scene.ts";
 
-/** When things happen in the loop, in seconds: she blinks and looks at her cards, the ring flashes, she looks at you, and winks. */
-const LOOP_S = 8;
-const BLINK = 0.6;
+const LOOP_S = 32;
+/** The show, once in the loop, in seconds: she looks at her cards, the ring flashes, she looks at you, and winks. */
 const FLASH = 3.4;
 const CAUGHT = 3.95;
 const WINK = 4.5;
-const SMILE = 6.2;
-const DRUM = 6.6;
+/** Small things in between, so that she is calm on the table during a game, but never looks frozen. */
+const BLINKS = [0.6, 8.2, 14.2, 21, 28.4];
+const SMILE = 17;
+const DRUMS = [17.4, 17.94, 26];
+const PULSES = [12.4, 24];
+const SHEENS = [0, 19.5];
 /** The ring charges for this long before it flashes. */
 const CHARGE_S = 1.3;
 
@@ -26,13 +29,13 @@ const PULSE = 95;
 const SKIN = ramp("#140208", "#500C10", "#AC301C", "#F47044", "#FFAC80", "#FFD0AC", "#FFF0E0");
 /** The same skin, in the light of the ring. */
 const COLD = ramp("#000208", "#001828", "#004468", "#0890C0", "#28D0F8", "#90F0FF", "#D8FCFF");
-const STEEL = ramp("#04060A", "#1C2834", "#5C7488", "#B8D0E0", "#FFFFFF");
-const STONE = ramp("#1C2C3C", "#58788C", "#E0F4FF");
+const STEEL = ramp("#010102", "#0C1013", "#2A3238", "#6E8490", "#D4ECF8", "#FFFFFF");
 const CYAN = hex("#10D8FF");
-const EDGE = hex("#B4C4D4");
-const SLATE = hex("#444F58");
-const LACE = hex("#3779A0");
-const NAIL = [hex("#D80818"), hex("#FF9080")] as const;
+/** The cards: their pale edge, the lacquer of their back, and the silver ornament on it. */
+const EDGE = ramp("#040404", "#2A2622", "#6E6860", "#C4BCB0", "#FFFAF2");
+const LACQUER = ramp("#040303", "#1C1714", "#3E342D", "#80705F", "#E8DCCC");
+const LACE = hex("#94B4B8");
+const NAIL = ramp("#200006", "#74040E", "#C40C1A", "#FF4A40", "#FFC8B8");
 const INK = hex("#030002");
 const IRIS = [hex("#7C8800"), hex("#FAFF80")] as const;
 const EYEBALL = hex("#FFF4E8");
@@ -53,7 +56,7 @@ const curve = (...points: Point[]) => (x: number): number => {
 
 /** What moves in the picture. */
 interface Pose {
-  /** Seconds in the loop, for what never stops. */
+  /** Seconds in the loop. */
   t: number;
   /** Seconds since the ring flashed. Before that, less than 0. */
   since: number;
@@ -66,10 +69,10 @@ interface Pose {
   gaze: Point;
 }
 
-const RING = { x: 15.5, y: 12, r: 4.5, stone: 2.6 };
+const RING = { x: 15.8, y: 13.8, r: 2.9 };
 const fromRing = (x: number, y: number) => Math.hypot(x - RING.x, y - RING.y);
-/** The ring breathes a little when nothing happens. */
-const idle = (t: number) => 0.07 + 0.05 * Math.sin((TAU * 4 * t) / LOOP_S);
+/** The ring glows a little, and now and then a little more. */
+const idle = (t: number) => PULSES.reduce((sum, at) => sum + 0.08 * bump(t, at, 0.6), 0.05);
 /** How much the ring glows when it charges, and after the flash. */
 const charge = (since: number) => (since < 0 ? span(since, -CHARGE_S, 0) ** 1.5 : flash(since, 1.4));
 /**
@@ -89,59 +92,93 @@ const lit = (color: Rgb, tone: number, warm: number, cold: number): Rgb =>
   add(dim(color, warm * (1 - clamp(cold)) ** 3), COLD(tone), clamp(cold));
 const skin = (tone: number, warm: number, cold: number): Rgb => lit(dim(SKIN(tone), 0.65), tone, warm, cold);
 
-function ringAt(x: number, y: number, { t, since }: Pose): Rgb | null {
-  const far = fromRing(x, y);
-  if (far > RING.r + 0.8) return null;
-  if (far > RING.r || (far > RING.stone && far < RING.r - 1.05)) return BLACK;
-  const glow = charge(since);
-  if (far < RING.stone) {
-    const dome = Math.sqrt(1 - (far / RING.stone) ** 2);
-    const shine = bump(Math.hypot(x - RING.x + 0.7, y - RING.y + 0.8), 0, 0.8);
-    return add(STONE(0.45 * dome + 0.55 * shine), mix(CYAN, WHITE, 0.4 * glow), Math.max(glow, idle(t)) * (0.3 + 1.2 * dome));
-  }
-  const angle = Math.atan2(y - RING.y, x - RING.x);
-  const lamp = (at: number, wide: number) => bump(wrap(angle - at + Math.PI, TAU), Math.PI, wide);
-  const steel = STEEL(0.5 + 0.5 * lamp(-2.4, 0.7) + 0.35 * lamp((TAU * 2 * t) / LOOP_S, 0.4));
-  // A point of light runs around the steel, faster and faster.
-  const behind = wrap(TAU * 3 * span(since, -CHARGE_S, 0) ** 2 - angle, TAU);
-  const spark = since < 0 ? Math.min(3 * glow, 1) * (1.4 * Math.exp(-behind / 0.9) + 1.4 * bump(behind, 0, 0.3)) : 1.2 * flash(since, 0.6);
-  return add(steel, mix(CYAN, WHITE, 0.4), spark);
+/** The ring is a dome of dark steel. The light of the room is one bright spot on it, and what is cut into it glows. */
+function ringAt(x: number, y: number, pose: Pose): Rgb | null {
+  const [across, down] = [(x - RING.x) / RING.r, (y - RING.y) / RING.r];
+  const far = Math.hypot(across, down);
+  if (far > 1) return null;
+  const height = Math.sqrt(1 - far ** 2);
+  const body = 0.36 * clamp(0.75 * height - 0.45 * across - 0.45 * down);
+  const spot = 0.9 * bump(Math.hypot(across + 0.36, down + 0.44), 0, 0.26);
+  const rim = 0.5 * bump(far, 0.84, 0.13) * clamp(0.7 * across + 0.7 * down);
+  const visor = bump(down - 0.3 * across ** 2, 0.12, 0.09);
+  const ribs = 0.42 * height * bump(fract(across / 0.56), 0.5, 0.22) * smooth((down - 0.24) / 0.1);
+  const steel = dim(STEEL(0.06 + body + spot + rim + ribs - 0.3 * visor), roomlight(pose, x, y));
+  const glow = charge(pose.since);
+  // A point of light runs around its edge, faster and faster.
+  const behind = wrap(TAU * 3 * span(pose.since, -CHARGE_S, 0) ** 2 - Math.atan2(down, across), TAU);
+  const spark = pose.since < 0 ? Math.min(4 * glow, 1.5) * bump(far, 0.78, 0.17) * (Math.exp(-behind / 0.8) + bump(behind, 0, 0.3)) : 0;
+  const light = Math.max(glow, idle(pose.t)) * height * (1.2 * visor + 1.3 * glow) + spark;
+  return add(steel, mix(CYAN, WHITE, 0.5 * Math.max(glow, spark)), light);
 }
 
-/** Three fingers in front of the cards: the middle, the tip, and when it drums. */
+/** Her fingers: the tip, how far they lean on the way down, how thick they are, and when they drum. The first is in front. */
 const FINGERS = [
-  { x: 15.5, tip: 0.6, taps: 0.12 },
-  { x: 11.5, tip: 2.6, taps: 0.24 },
-  { x: 19.5, tip: 2.6, taps: 0 },
+  { x: 16, tip: 4.6, lean: 0, thick: 0.92, taps: 0.24 },
+  { x: 13, tip: 5.7, lean: -0.14, thick: 0.92, taps: 0.36 },
+  { x: 21.6, tip: 9, lean: 0.1, thick: 0.8, taps: 0 },
+  { x: 19, tip: 5.5, lean: 0.08, thick: 0.92, taps: 0.12 },
 ];
-const FINGER = 1.5;
+/** Half the width of a finger and of its nail, from the tip down. */
+const FLESH = curve([1, 0], [1.9, 1.05], [3.8, 1.38], [6, 1.42], [8.5, 1.62], [11, 1.72], [16, 2.05]);
+const POLISH = curve([0, 0], [0.9, 0.65], [2, 0.95], [2.9, 0.75], [3.4, 0]);
+
+/** Where a point is on each finger: how far from its middle, how far down from its tip, and how wide finger and nail are there. */
+const onFingers = (x: number, y: number, t: number) =>
+  FINGERS.map(({ x: middle, tip, lean, thick, taps }) => {
+    const tap = DRUMS.reduce((sum, at) => sum + bump(t, at + taps, 0.07), 0);
+    const down = y - tip - 1.3 * tap;
+    return { side: x - middle - lean * down, down, flesh: thick * FLESH(down), nail: down > 0 ? thick * POLISH(down) : 0 };
+  });
+
 function handAt(x: number, y: number, pose: Pose): Rgb | null {
   const [warm, cold] = [roomlight(pose, x, y), ringlight(pose.since, x, y)];
-  for (const { x: middle, tip, taps } of FINGERS) {
-    const tap = [0, 0.42].reduce((sum, again) => sum + bump(pose.t, DRUM + taps + again, 0.07), 0);
-    const [side, down] = [x - middle, y - tip + tap];
-    const nail = down > 0 && down < 3.2 ? 1.05 * Math.sin((Math.PI * clamp(down / 3.6 + 0.06)) ** 0.8) : 0;
-    const flesh = down > 1.4 ? FINGER * Math.sqrt(clamp((down - 1.4) / 1.6)) : 0;
-    if (Math.abs(side) < nail) return lit(mix(...NAIL, bump(side, -0.4, 0.5) * bump(down, 1.8, 0.8)), 0.4, warm, cold);
-    if (Math.abs(side) < flesh) return skin(0.86 - 0.34 * smooth((side + 0.3) / 1.6), warm, cold);
-    if (down > -0.5 && Math.abs(side) < Math.max(flesh, nail) + 0.6) return BLACK;
+  // The skin is darker next to the ring, and next to a finger in front of it.
+  const near = 0.25 * Math.exp(-Math.max(fromRing(x, y) - RING.r, 0) / 0.8);
+  let close = 0;
+  const fingers = onFingers(x, y, pose.t);
+  for (const { side, down, flesh, nail } of fingers) {
+    if (Math.abs(side) < nail) {
+      const shine = bump(side, -0.4, 0.3) * bump(down, 1.5, 0.55);
+      return lit(NAIL(0.46 - 0.2 * side + 0.45 * shine - 0.5 * close), 0.4, warm, cold);
+    }
+    if (Math.abs(side) >= flesh) {
+      if (down > 3) close = Math.max(close, Math.exp((flesh - Math.abs(side)) / 0.8));
+      continue;
+    }
+    const s = side / flesh;
+    const round = 0.58 * clamp(0.88 * Math.sqrt(1 - s * s) - 0.45 * s);
+    const joint = 0.06 * bump(down, 4.4, 1.2) - 0.1 * bump(down, 6.2, 0.6);
+    return skin(0.32 + round + joint - 0.12 * smooth((down - 6) / 8) - near - 0.45 * close, warm, cold);
   }
-  return null;
+  // Between the first three it is dark, but it is still skin.
+  const [, left, , right] = fingers;
+  if (left.side < 0 || right.side > 0 || y < 9) return null;
+  const gap = Math.min(...fingers.map(({ side, flesh }) => Math.abs(side) - flesh));
+  return skin(0.06 + 0.26 * Math.exp(-gap / 0.4) - near, warm, cold);
+}
+/** How much light the hand leaves for the cards behind it. Its shadow falls to the right, and down. */
+function shade(x: number, y: number, t: number): number {
+  const far = onFingers(x - 0.8, y - 0.6, t).map(({ side, down, flesh, nail }) =>
+    Math.hypot(Math.max(Math.abs(side) - Math.max(flesh, nail), 0), Math.min(down, 0)));
+  return smooth(Math.min(...far) / 2);
 }
 
 /** The cards turn around a point below the screen. `most` is how far one can lean: further, and it is over her eye. */
-const FAN = { x: 15.5, y: 16.5, half: 5, gap: 1.5, most: 0.86 };
-/** How far each card leans. The first is in front. */
-const LEANS = [0, -0.47, 0.46, -0.88, 0.84];
-/** The ornament on a card is a leaf with a stem. */
-const LEAF = { top: 2, bottom: 8.6, half: 1.9, stem: 3.6 };
+const FAN = { x: 16, y: 18, half: 5.5, most: 1 };
+/** Each card: how far it leans, how far it reaches, and when it comes up, because she looks at it. The first is in front. */
+const CARDS: { lean: number; reach: number; lifts?: number[] }[] = [
+  { lean: -0.1, reach: 18 },
+  { lean: -0.7, reach: 16.8, lifts: [1.05, 11.25] },
+  { lean: 0.46, reach: 17, lifts: [1.83, 23.35] },
+  { lean: 0.96, reach: 15.2 },
+];
 
-/** How much of the ornament is on a point, from 0 to 1. `across` is from the middle of the leaf, `down` from the top of the card. */
+/** The ornament of a card, from 0 to 1: a crest, and two scrolls that open downwards from it. */
 function lace(across: number, down: number): number {
-  if (down < LEAF.top || down > LEAF.bottom) return 0;
-  const line = (far: number) => clamp(1.8 - Math.abs(far) / 0.35);
-  const side = LEAF.half * Math.sin(Math.PI * span(down, LEAF.top, LEAF.bottom));
-  return Math.max(line(Math.abs(across) - side), down > LEAF.stem ? line(across) : 0);
+  const crest = bump(Math.hypot(across, (down - 2.6) / 1.4), 0, 0.8);
+  const wide = 2.5 * Math.sin(Math.PI * span(down, 2.2, 14) ** 0.85);
+  return Math.max(crest, 0.42 * bump(Math.abs(across) - wide, 0, 0.6) * span(down, 2, 3));
 }
 
 function cardsAt(px: number, y: number, pose: Pose): Rgb | null {
@@ -149,24 +186,32 @@ function cardsAt(px: number, y: number, pose: Pose): Rgb | null {
   // After the flash the cards are in many places at once, until they settle in one.
   const wild = since > 0 ? 1 - span(since, 0.05, 0.4) : 0;
   const tick = Math.floor(since * 16);
-  const x = px + Math.round(9 * wild * (hash(Math.floor(y / 3), tick, 1) - 0.5));
-  const breath = 1 + 0.03 * Math.sin((TAU * 2 * t) / LOOP_S);
-  for (const [i, lean] of LEANS.entries()) {
+  const x = px + Math.round(wild * (9 * hash(Math.floor(y / 3), tick, 1) - 1));
+  const breath = 1 + 0.03 * Math.sin((TAU * 8 * t) / LOOP_S);
+  let shadow = 1;
+  for (const [i, { lean, reach, lifts = [] }] of CARDS.entries()) {
     const angle = Math.min(lean * breath + 0.7 * wild * (hash(i, tick, 2) - 0.5), FAN.most);
     const [across, below] = turned(x - FAN.x, y - FAN.y, angle);
-    const down = FAN.y + below;
-    const outside = box(-FAN.half, 0, FAN.half, 60)(across, down);
-    if (outside > FAN.gap) continue;
-    if (outside > 0) return BLACK;
-    const warm = roomlight(pose, x, y) * (1 - 0.3 * Math.abs(lean));
-    const cold = ringlight(since, x, y);
-    // Twice in the loop a sheen runs over the cards.
-    const sheen = bump(wrap(x - y - (2 * 45 * t) / LOOP_S, 45), 22, 5);
-    if (outside > -1) return add(dim(EDGE, (1 + 0.5 * sheen) * warm), CYAN, 0.3 * cold);
-    // The hand hides the middle of the cards, so the ornament is further out.
-    const leaf = lace(across - 1.3 * Math.sign(lean), down);
-    const gloss = 0.8 * bump(across, 2.2 - FAN.half, 0.6) * bump(down, 2.2, 0.6);
-    return add(dim(add(mix(SLATE, dim(LACE, 1 + sheen), leaf), WHITE, gloss), warm), CYAN, (0.06 + 2 * leaf) * cold);
+    const up = lifts.reduce((sum, at) => sum + 2 * smooth((t - at) / 0.2) * (1 - smooth((t - at - 0.6) / 0.25)), 0);
+    const down = reach + up + below;
+    const inside = 0.6 - box(0.6 - FAN.half, 0.6, FAN.half - 0.6, 60)(across, down);
+    if (inside < 0) {
+      shadow = Math.min(shadow, smooth((-inside - 0.6) / 2.4));
+      continue;
+    }
+    const warm = roomlight(pose, x, y) * lerp(0.04, 1, shadow) * lerp(0.1, 1, shade(x, y, t));
+    const cold = ringlight(since, x, y) * lerp(0.2, 1, shadow);
+    // Now and then a sheen runs over the cards.
+    const sheen = SHEENS.reduce((sum, at) => sum + 0.12 * bump(x - y, 11 * (t - at) - 20, 5), 0);
+    // The light of the room is on the two corners, and more on the left one.
+    const corner = (way: number) => Math.exp(-Math.hypot(way * across - FAN.half, down) / 5);
+    const light = Math.max(corner(-1), 0.7 * corner(1));
+    const rim = 1 - smooth((inside - 0.7) / 0.6);
+    const edge = EDGE(0.5 + 0.44 * light + sheen);
+    const silver = lace(across, down);
+    const lacquer = LACQUER(0.18 + smooth((inside - 0.9) / 1.1) * (0.17 + 0.42 * light ** 2) - 0.2 * smooth((down - 1.5) / 9) + sheen);
+    const back = add(lacquer, LACE, (1.6 + 0.9 * light + 5 * sheen) * silver);
+    return add(dim(mix(back, edge, rim), warm), CYAN, (0.12 + 0.6 * rim + 1.2 * silver) * cold);
   }
   return null;
 }
@@ -251,16 +296,18 @@ const facing = (dx: number, y: number) =>
 
 function gamble(c: Canvas, pose: Pose): void {
   c.fine(5, (x, y) => ringAt(x, y, pose) ?? handAt(x, y, pose) ?? cardsAt(x, y, pose) ?? faceAt(x, y, pose));
-  if (pose.since >= 0) c.glow(circle(RING.x, RING.y, RING.stone), CYAN, 2 * flash(pose.since, 0.3), 6);
+  if (pose.since >= 0) c.glow(circle(RING.x, RING.y, RING.r - 1), CYAN, 2 * flash(pose.since, 0.3), 6);
 }
 
 /** Eyes are never quite still. */
-const glance = (t: number) => 0.2 * (loopNoise(3, 0, wrap(t / LOOP_S, 1), 3) - 0.5);
+const glance = (t: number) => 0.2 * (loopNoise(3, 0, wrap(t / LOOP_S, 1), 12) - 0.5);
 /** Her lids are always a little lowered. */
 const LIDS = 0.86;
-/** How far she looks away, at her cards: from the left one to the right one, and then at the ring. */
+/** How far she looks away, at her cards: from the left one to the right one, and then at the ring. Later only for a moment. */
 const AWAY = track(
-  smooth, [BLINK + 0.35, 0], [BLINK + 0.45, 1.1], [1.75, 1.1], [1.83, 0.55], [2.35, 0.55], [2.43, 0.95], [CAUGHT, 0.95], [CAUGHT + 0.1, 0],
+  smooth, [0.95, 0], [1.05, 1.1], [1.75, 1.1], [1.83, 0.55], [2.35, 0.55], [2.43, 0.95], [CAUGHT, 0.95], [CAUGHT + 0.1, 0],
+  [11, 0], [11.1, 1.1], [12, 1.1], [12.1, 0.8], [12.9, 0.8], [13, 0],
+  [23.1, 0], [23.2, 0.55], [24.3, 0.55], [24.4, 0], [30, 0], [30.1, -0.3], [31.2, -0.3], [31.3, 0],
 );
 
 /** How far a lid is down, `s` seconds after it starts: it comes down softly, rests, and opens again more slowly. */
@@ -279,7 +326,7 @@ export default {
     const t = p * LOOP_S;
     const wink = shut(t - WINK, 0.45);
     const smile = smooth(span(t, SMILE, SMILE + 0.3)) * (1 - smooth(span(t, SMILE + 1, SMILE + 1.5)));
-    const lids = (late: number) => (LIDS - 0.06 * AWAY(t) - 0.3 * smile) * (1 - shut(t - BLINK - late, 0.2));
+    const lids = (late: number) => (LIDS - 0.06 * AWAY(t) - 0.3 * smile) * BLINKS.reduce((open, at) => open * (1 - shut(t - at - late, 0.2)), 1);
     gamble(c, {
       t, since: t - FLASH, dark: false,
       open: [lids(0) * (1 - wink), lids(0.1) * (1 - 0.15 * wink)],

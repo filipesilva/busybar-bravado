@@ -166,12 +166,16 @@ const STEP = BAR / 16;
 
 /** The chords of the music: a bass, the three voices of the pad, and the two low and three high tones of the arpeggio. */
 interface Chord { bass: number; pad: number[]; tones: number[] }
-/** An m is a minor chord. In the last two, one voice of D minor climbs from its A to B flat, and to B. */
+/**
+ * An m is a minor chord. Fourths has A, D, G and C, each a fourth above the one before. In the last two, one voice of D minor climbs
+ * from its A to B flat, and to B.
+ */
 const Dm: Chord = { bass: 50, pad: [57, 62, 65], tones: [62, 69, 74, 76, 81] };
 const Bb: Chord = { bass: 46, pad: [58, 62, 65], tones: [62, 65, 72, 74, 77] };
 const Gm: Chord = { bass: 43, pad: [58, 62, 67], tones: [62, 70, 74, 77, 79] };
 const Eb: Chord = { bass: 51, pad: [58, 63, 67], tones: [67, 70, 74, 77, 79] };
 const Am: Chord = { bass: 45, pad: [57, 60, 64], tones: [64, 69, 72, 76, 79] };
+const Fourths: Chord = { bass: 45, pad: [57, 62, 67], tones: [69, 72, 74, 79, 81] };
 const Dm_Bb: Chord = { bass: 50, pad: [58, 62, 65], tones: [62, 70, 74, 77, 81] };
 const Dm_B: Chord = { bass: 50, pad: [59, 62, 65], tones: [62, 69, 74, 77, 81] };
 
@@ -180,12 +184,13 @@ const Dm_B: Chord = { bass: 50, pad: [59, 62, 65], tones: [62, 69, 74, 77, 81] }
  * to 4 on each step, and no rests. Some bars have a note of a slow line, or a burst of data from a step to the end.
  */
 type Bar = [chord: Chord, open: number, arpeggio: string, line?: number, data?: number];
-/** The music behind the effects. Each part starts on its chord, and as bright. So the music can go from any effect to any part. */
-const HOME: Bar = [Dm, 0.75, "0120130140130121"];
+/** The music behind the effects. Its beats are alike, and its chord fits next to all the others: nobody hears where in the music it is. */
+const BEHIND: Bar = [Fourths, 0.95, "0231023102310231"];
+/** The music can start with any part. So each of them starts softly, on D minor. */
 const PARTS: Bar[][] = [
   // The net at night.
   [
-    HOME,
+    [Dm, 0.75, "0120130140130121"],
     [Dm, 0.85, "0140130120130121", 0, 12],
     [Bb, 1.1, "0120130140130121"],
     [Bb, 1.1, "0140130120130121", 0, 11],
@@ -218,7 +223,7 @@ const PARTS: Bar[][] = [
   ],
   // And up again.
   [
-    [Dm, 0.75, "0130120130120131"],
+    [Dm, 0.75, "0230240230240231"],
     [Dm, 0.95, "0120120120120123", 0, 12],
     [Gm, 1.2, "0120120120120123"],
     [Gm, 1.35, "1231231231231234", 0, 11],
@@ -300,11 +305,11 @@ function machine(s: Sound, start: number, { bass }: Chord): void {
   for (const i of [3, 6, 7, 11, 14]) s.add(start + i * STEP, 0.03, times(crack(i, 2200 + 2600 * hash(i, 1), 5, 0.0035), 1.1));
 }
 
-/**
- * Plays bars of the music, and keeps what is between two moments, so that it starts with the echoes of what came before. All of
- * the music has the same `top`, or some files would be louder than others.
- */
-function music(bars: Bar[], from: number, to: number): Sound {
+/** The music ducks for a moment before each beat, to hide where the BUSY Bar goes to the next file. */
+const duck = track(smooth, [0, 0.07], [0.0015, 1], [BEAT - 0.025, 1], [BEAT, 0.07]);
+
+/** Plays bars of the music. All of it has the same `top`, or some files would be louder than others. */
+function music(bars: Bar[]): Sound {
   const s = new Sound(bars.length * BAR, 0.38, 1.9);
   const chords = bars.map(([chord]) => chord);
   const octaves = track((t) => t, ...bars.map(([, open], i) => [i * BAR, open] as const));
@@ -316,14 +321,19 @@ function music(bars: Bar[], from: number, to: number): Sound {
     if (high) line(s, i * BAR, high);
     if (burst) data(s, i * BAR + burst * STEP, (16 - burst) * STEP, 0.03, 0.8);
   }
-  return s.room(1.1, 0.25).cut(from, to);
+  return s.room(1.1, 0.25).shape((t) => duck(t % BEAT));
 }
-/** A part, as if HOME came before and after it. */
-const part = (bars: Bar[]) => music([HOME, ...bars, HOME], BAR, (1 + bars.length) * BAR);
+const BARS = PARTS.flat();
+let whole: Sound | undefined;
+/** Two bars of the music. All of it is made at once, so each file starts with the echoes of the one before it. */
+function twoBars(i: number): Sound {
+  whole ??= music([...BARS.slice(-1), ...BARS, BARS[0]]);
+  return whole.cut((1 + 2 * i) * BAR, (3 + 2 * i) * BAR);
+}
 /** What goes on behind an effect that starts on one of the four steps of a beat: the rest of the bar, in whole pieces. */
-const bed = (step: number) => music([HOME, HOME], BAR + Math.round((step * STEP) / PIECE) * PIECE, 2 * BAR);
+const bed = (step: number) => music([BEHIND, BEHIND]).cut(BAR + Math.round((step * STEP) / PIECE) * PIECE, 2 * BAR);
 /** At the start of a run, the music rises from nothing. */
-const rise = () => music([[Dm, -2.3, HOME[2]], HOME], 0, BAR).shape((t) => (t / BAR) ** 1.5);
+const rise = () => music([[Dm, -2.3, BARS[0][2]], BARS[0]]).cut(0, BAR).shape((t) => (t / BAR) ** 1.5);
 
 /** A plug that goes in: it scrapes, snaps into place, and the current is on. */
 function plug(s: Sound): void {
@@ -745,8 +755,8 @@ export const SOUNDS: Record<string, () => Sound> = {
   },
 };
 
-/** The run goes on. The app plays the parts one after the other, round and round. */
-for (const [i, bars] of PARTS.entries()) SOUNDS[`music-synthwave-${i + 1}`] = () => part(bars);
+/** The run goes on. The app plays the files one after the other, round and round. */
+for (let i = 0; i < BARS.length / 2; i++) SOUNDS[`music-synthwave-${i + 1}`] = () => twoBars(i);
 /** The BUSY Bar plays one sound at a time, so each sound of a run also comes with the music behind it: once for each step of a beat. */
 const OF_A_RUN = /^(breach|barrier|sentry|gate|fracter|killer|decoder)-/;
 for (const [name, make] of Object.entries(SOUNDS)) {

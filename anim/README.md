@@ -79,10 +79,11 @@ npm run anim build barrier                                                      
 - People see it from one to three metres. One idea for each scene, drawn big. If it needs an explanation, it is too small or too much.
 - Sixteen rows are not many: lines are one or two pixels wide, shapes at least five pixels, letters at least seven rows high.
 - Figures work best as sprites, pixel by pixel, with a clear outline against a background that is much darker or much brighter.
+- Paint the whole picture in one way. Next to a shaded face, a hand with outlines and flat colours looks like a cartoon.
 - Move things by parts of a pixel (`spark`, `glow`, `fill`, `stamp` have smooth edges), or by whole pixels each frame.
 - Slam, then settle. Things arrive fast and slow down (`easeOut`), or go too far and come back (`overshoot`). Leave a short pause before the big moment.
 - Depth comes from size, speed and brightness: what is near is bigger, faster and brighter.
-- Something always moves, also in the calm parts.
+- Something always moves, also in the calm parts. At rest the bar is on the table during a game: play the big effect rarely, and small things every few seconds in between. A picture that stands still for ten seconds looks like a crash.
 - Never more than three flashes of the whole screen in a second. `check` counts them.
 - The theme is cyberpunk: energy, circuits, engines, water. No playing cards, stars, big numbers, coins, bells or casino sounds. Only Sure Gamble holds cards: they are its picture.
 - Bring the picture on the card to life: the same subject, pose, crop, colours and light. A player should know the card within a second.

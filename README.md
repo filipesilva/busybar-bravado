@@ -39,7 +39,7 @@ For example, a run past a barrier with two subroutines: **Start** to run, turn t
 - An agenda goes back to where you called it. So after a steal the breach is still on: press **OK** for the next agenda, or Start twice to end the run.
 - Nothing changes until you press a button. Only a jack-out goes back to rest by itself.
 - Jack out unharmed, and THIS IS FINE. Once a subroutine has fired, it is CHEESE IT!!!
-- **Back** quits the app. Press it briefly: after a long press, the music plays on to its end.
+- **Back** quits the app. Press it briefly: after a long press, the sound plays on for a few seconds.
 
 ### Moments
 
