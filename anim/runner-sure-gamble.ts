@@ -9,12 +9,12 @@ const LOOP_S = 32;
 const FLASH = 3.4;
 const CAUGHT = 3.95;
 const WINK = 4.5;
-/** Small things in between, so that she is calm on the table during a game, but never looks frozen. */
-const BLINKS = [0.6, 8.2, 14.2, 21, 28.4];
-const SMILE = 17;
-const DRUMS = [17.4, 17.94, 26];
-const PULSES = [12.4, 24];
-const SHEENS = [0, 19.5];
+/** Small things in between, one every four or five seconds, so that she is calm on the table during a game, but never looks frozen. */
+const BLINKS = [0.6, 10, 23.5];
+const SMILE = 19;
+const DRUMS = [19.4, 19.94];
+const PULSES = [28.8];
+const SHEENS = [0, 13.7];
 /** The ring charges for this long before it flashes. */
 const CHARGE_S = 1.3;
 
@@ -169,8 +169,8 @@ const FAN = { x: 16, y: 18, half: 5.5, most: 1 };
 /** Each card: how far it leans, how far it reaches, and when it comes up, because she looks at it. The first is in front. */
 const CARDS: { lean: number; reach: number; lifts?: number[] }[] = [
   { lean: -0.1, reach: 18 },
-  { lean: -0.7, reach: 16.8, lifts: [1.05, 11.25] },
-  { lean: 0.46, reach: 17, lifts: [1.83, 23.35] },
+  { lean: -0.7, reach: 16.8, lifts: [1.05, 14.75] },
+  { lean: 0.46, reach: 17, lifts: [1.83, 28.25] },
   { lean: 0.96, reach: 15.2 },
 ];
 
@@ -306,8 +306,7 @@ const LIDS = 0.86;
 /** How far she looks away, at her cards: from the left one to the right one, and then at the ring. Later only for a moment. */
 const AWAY = track(
   smooth, [0.95, 0], [1.05, 1.1], [1.75, 1.1], [1.83, 0.55], [2.35, 0.55], [2.43, 0.95], [CAUGHT, 0.95], [CAUGHT + 0.1, 0],
-  [11, 0], [11.1, 1.1], [12, 1.1], [12.1, 0.8], [12.9, 0.8], [13, 0],
-  [23.1, 0], [23.2, 0.55], [24.3, 0.55], [24.4, 0], [30, 0], [30.1, -0.3], [31.2, -0.3], [31.3, 0],
+  [14.5, 0], [14.6, 1.1], [15.5, 1.1], [15.6, 0.8], [16.4, 0.8], [16.5, 0], [28, 0], [28.1, 0.55], [29.2, 0.55], [29.3, 0],
 );
 
 /** How far a lid is down, `s` seconds after it starts: it comes down softly, rests, and opens again more slowly. */
