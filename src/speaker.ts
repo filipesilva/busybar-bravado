@@ -15,10 +15,13 @@ export const MUSIC_MS = 2 * BAR_MS;
  * It has whole pieces, or a silence follows.
  */
 export const effectMs = (step: number) => BAR_MS - Math.round((step * STEP_MS) / PIECE_MS) * PIECE_MS;
-/** The BUSY Bar needs 3 to 20 ms to open a file. */
-const OPEN_MS = 12;
+/**
+ * The BUSY Bar needs 3 to 20 ms to open a file. Count the least: each file has to be asked for before the last one ends. Too early
+ * costs one piece. But just after the end, firmware 1.6.2 can switch off the amplifier 3 s later, and the rest of the run is silent.
+ */
+const OPEN_MS = 3;
 /** A steal is longer, and plays alone: the music holds its breath. */
-export const STEAL_MS = 3000;
+export const STEAL_MS = 2965;
 
 export interface Speaker {
   /** Plays an effect, alone or with the music behind it and after it. Without an effect, the music goes on, or nothing plays. */
@@ -57,20 +60,21 @@ export function speaker(play: (sound: string) => void, silence: () => void): Spe
     play(effect, withMusic) {
       if (withMusic && !effect && playing === "music") return;
       timer.clear();
+      const now = Date.now();
       if (effect && withMusic && !effect.startsWith("steal-")) {
-        const now = Date.now();
         // Not "% 4": when the clock of the BUSY Bar is set back, the difference is negative.
-        const step = playing === "music" ? Math.round((now - beat) / STEP_MS) & 3 : 0;
+        const goesOn = playing === "music";
+        const step = goesOn ? Math.round((now - beat) / STEP_MS) & 3 : 0;
         playing = "music";
         beat = now - step * STEP_MS;
         play(`${effect}-music-${step + 1}`);
-        // It starts one to two pieces from now, and the next file has to come while it plays its last two.
-        musicAt(now + effectMs(step) + PIECE_MS / 3, now);
+        // It starts one to two pieces from now, or at once after a silence. The next file has to come while it plays its last two.
+        musicAt(now + effectMs(step) - (goesOn ? PIECE_MS / 3 : PIECE_MS), now);
       } else if (effect) {
         playing = "effect";
         toNextPart();
         play(effect);
-        if (withMusic) timer.set(music, STEAL_MS);
+        if (withMusic) musicAt(now + STEAL_MS, now);
       } else if (withMusic) music();
       else if (playing) {
         playing = undefined;

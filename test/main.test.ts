@@ -55,7 +55,7 @@ for (const [values, ...sounds] of [
     assert.deepEqual(heard, sounds.slice(0, 1).map(sound), "at once, and not when the button goes up");
     press("start", "release");
     press("start", "short");
-    await wait(effectMs(0) + 50);
+    await wait(effectMs(0));
     turn(1);
     turn(-1);
     press("start");

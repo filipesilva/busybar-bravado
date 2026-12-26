@@ -290,14 +290,14 @@ test("the music of a run goes on behind each effect and after it, file by file",
   play(undefined, false);
   assert.deepEqual(wait(60000), [], "nothing to stop");
   play("run", true);
-  assert.deepEqual(wait(effectMs(0)), ["run-music-1"]);
+  assert.deepEqual(wait(effectMs(0) - 50), ["run-music-1"]);
   assert.deepEqual(wait(50), [file(1)]);
   play(undefined, true);
   assert.deepEqual(wait(MUSIC_MS - 50), [], "the music just goes on");
-  assert.deepEqual(wait(40), [file(2)]);
+  assert.deepEqual(wait(60), [file(2)]);
   play("shot", true);
   play(undefined, true);
-  assert.deepEqual(wait(effectMs(0)), ["shot-music-1"], "the shot is not cut");
+  assert.deepEqual(wait(effectMs(0) - 20), ["shot-music-1"], "the shot is not cut");
   assert.deepEqual(wait(50), [file(3)]);
   assert.ok(MUSIC_MS <= 2 * effectMs(0), "a file is short, so the music goes on about where it was");
   play("steal-a", true);
@@ -369,6 +369,29 @@ test("the versions of an effect end with the same music", () => {
   });
   assert.ok(Math.max(...first) > 1000, "it goes on behind the effect");
   for (const end of others) assert.ok(end.every((v, i) => Math.abs(v - first[i]) < 100), "and keeps the beat");
+});
+
+test("a sound of a run never ends before the next one is asked for", (t) => {
+  mockTimers(t);
+  const { setTimeout } = globalThis;
+  let timers = 0;
+  t.mock.method(globalThis, "setTimeout", (run: () => void, ms: number) => setTimeout(run, ms + [5, 40, 22, 40, 13][timers++ % 5]));
+  // A quick BUSY Bar: it opens each file in 3 ms, and its amplifier is awake.
+  const piece = effectMs(0) / 46;
+  let start = 0;
+  let end = 0;
+  let files = 0;
+  const { play } = speaker((sound) => {
+    const now = Date.now();
+    if (files++) assert.ok(now < end, `${sound} comes ${now - end} ms late`);
+    start = files === 1 ? now + 3 : Math.min(end, start + (Math.floor((now - start) / piece) + 2) * piece) + 3;
+    end = start + Math.ceil(statSync(new URL(`${sound}.snd`, SOUNDS)).size / 4096) * piece;
+  }, () => {});
+  for (const effect of ["run-bravado", "killer-revolver", "steal-hermes", "breach-pinhole-threading"]) {
+    play(effect, true);
+    for (let ms = 0; ms < 120000; ms++) t.mock.timers.tick(1);
+  }
+  assert.ok(files > 110);
 });
 
 test("the music stays in time when its timers come late", (t) => {

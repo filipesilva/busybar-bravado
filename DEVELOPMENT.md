@@ -69,7 +69,11 @@ The BUSY Bar plays one file at a time. It cannot mix, repeat, or start in the mi
 
 The notes are in `PARTS` in `sound/sounds.ts`, and `MUSIC` in `src/speaker.ts` has the names of the files. After a change in the parts, `npm run sound music- run-` is enough: the first bar is also behind the start of a run. After any other change, run it without a name.
 
-The BUSY Bar goes to the next file only every 2048 samples, so a bar of the music is 46 times that long. It also plays a file 1.2% faster than its 44,100 samples a second. When you change the tempo or the length of the files, also change the times in `src/speaker.ts`: `npm test` compares them with the files.
+The BUSY Bar goes to the next file only every 2048 samples, so a bar of the music is 46 times that long. It also plays a file 1.2% faster than its 44,100 samples a second.
+
+The app has to ask for the next file while the last two pieces of 2048 samples play. Too early costs a piece, 46 ms, which players hardly hear. Too late is much worse: firmware 1.6.2 can then switch off the amplifier while the music plays, and the run stays silent. So the times in `src/speaker.ts` are on the early side.
+
+When you change the tempo or the length of the files, also change the times in `src/speaker.ts`: `npm test` compares them with the files.
 
 ## Commands
 
