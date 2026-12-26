@@ -15,6 +15,7 @@ The animations and sounds are made on the computer. The app on the bar only choo
 | `shared/` | The client for the bar, and reading the settings. Imported as `@shared/*` |
 | `test/` | Tests of the app, and a check that settings, animations and sounds match |
 | `tools/` | Previews, checks and builds the animations and sounds, and makes the GIFs of the README |
+| `screenshots/` | Frames from the bar's screen, for the app catalog. The first is the cover |
 | `patches/` | Local fixes to dependencies, applied on `npm install`. See [patches/README.md](./patches/README.md) |
 
 [AGENTS.md](./AGENTS.md) has instructions for coding agents. Most of it applies to people too.
@@ -23,7 +24,7 @@ The animations and sounds are made on the computer. The app on the bar only choo
 
 ```sh
 npm install
-npm run build         # makes dist/io.filipesilva.netrunner.tgz
+npm run build         # makes dist/io.filipesilva.bravado.tgz
 npm run app:install   # installs it on the BUSY Bar that is connected by USB
 npm run app:run       # starts it
 ```
@@ -95,7 +96,7 @@ The app reports failures in the log of the bar. The first command writes the log
 
 ```sh
 curl -X POST http://10.0.4.20/api/log_dump
-curl "http://10.0.4.20/api/storage/read?path=/ext/log.txt" | grep -aE "netrunner|JsRunner"
+curl "http://10.0.4.20/api/storage/read?path=/ext/log.txt" | grep -aE "bravado|JsRunner"
 ```
 
 ## Manifest
@@ -113,4 +114,4 @@ npm run release -- patch      # or minor, or major
 git push && git push --tags
 ```
 
-The first command writes the new version to `package.json`, `package-lock.json` and the manifest, commits them, and makes a tag. It needs a clean working tree. When GitHub gets the tag, it builds the app and attaches `io.filipesilva.netrunner-<version>.tgz` to a draft release. Add what is new for the players, and publish it.
+The first command writes the new version to `package.json`, `package-lock.json` and the manifest, commits them, and makes a tag. It needs a clean working tree. When GitHub gets the tag, it builds the app and attaches `io.filipesilva.bravado-<version>.tgz` to a draft release. Add what is new for the players, and publish it.

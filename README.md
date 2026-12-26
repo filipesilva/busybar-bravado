@@ -9,7 +9,7 @@ Put the bar next to the table and follow your game with its buttons: run, meet t
 
 You need BUSY Bar firmware 1.3.1 or later.
 
-1. Download `io.filipesilva.netrunner-<version>.tgz` from the [latest release](../../releases/latest), or [build it](#development).
+1. Download `io.filipesilva.bravado-<version>.tgz` from the [latest release](../../releases/latest), or [build it](#development).
    In Safari, right-click the file and choose **Download Linked File**, or Safari unpacks it.
 2. Connect the BUSY Bar to your computer by USB and open [http://10.0.4.20](http://10.0.4.20).
 3. Go to the **Apps** tab and click **＋Add app**.
@@ -121,3 +121,7 @@ The animations are drawn in code, based on the art on the cards. No picture of a
 | Marlon Ruiz | AU Co. |
 | Martin de Diego Sádaba | Hermes |
 | NtscapeNavigator | Archer |
+
+## License
+
+[MIT](./LICENSE). It does not cover the cards and the game symbols: see [About](#about).

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for AI coding agents working on `Bravado` (`io.filipesilva.netrunner`), a JavaScript application for the BUSY Bar. See [DEVELOPMENT.md](./DEVELOPMENT.md) for the structure of the app, its commands, and how to add a card.
+Instructions for AI coding agents working on `Bravado` (`io.filipesilva.bravado`), a JavaScript application for the BUSY Bar. See [DEVELOPMENT.md](./DEVELOPMENT.md) for the structure of the app, its commands, and how to add a card.
 
 The app runs on the bar itself, in the firmware's embedded [JerryScript](https://compat-table.github.io/compat-table/es2016plus/#jerryscript3_0_0) runtime. It is not Node.js and not a browser.
 
