@@ -1,7 +1,7 @@
 {
   "name": "busybar-bravado",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Animations for your runs in the card game Netrunner",
   "author": "Filipe Silva",
   "license": "MIT",
